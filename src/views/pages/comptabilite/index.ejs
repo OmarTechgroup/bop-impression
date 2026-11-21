@@ -1,0 +1,124 @@
+<%
+  const P = periode;
+  const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+  const base = clean({ periode: P.type, date: P.ref, siteId: query.siteId || '', ...(P.type === 'perso' ? { du: P.du, au: P.au } : {}) });
+  const url = (extra) => '?' + new URLSearchParams(clean({ ...base, vue: onglet, ...extra })).toString();
+  const exp = (p) => p + '?' + new URLSearchParams(base).toString();
+  const shift = (n) => { const d = new Date(P.du + 'T00:00:00Z'); if (P.type === 'mois') d.setUTCMonth(d.getUTCMonth() + n); else d.setUTCDate(d.getUTCDate() + n * (P.type === 'semaine' ? 7 : 1)); return d.toISOString().slice(0, 10); };
+  const A = (n) => n ? formatAmount(n) : '';
+%>
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <a href="/comptabilite<%= query.siteId ? '?siteId=' + query.siteId : '' %>" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Bilans</a>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">Détail comptable</h1>
+    <p class="text-sm font-medium text-muted"><%= siteNom %> · plan SYSCOHADA simplifié</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="<%= exp('/comptabilite/resultat.pdf') %>" target="_blank" rel="noopener" class="btn-ghost">Compte de résultat PDF</a>
+    <a href="<%= exp('/comptabilite/journal.csv') %>" class="btn-ghost">Journal CSV</a>
+    <a href="<%= exp('/comptabilite/balance.csv') %>" class="btn-primary">Balance CSV</a>
+  </div>
+</header>
+
+<section class="card mb-6 flex flex-wrap items-center gap-3">
+  <nav aria-label="Période" class="flex rounded-xl bg-canvas p-1 text-sm font-semibold">
+    <% [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']].forEach(([k, l]) => { %>
+      <a href="<%= url({ periode: k, du: '', au: '' }) %>" class="rounded-lg px-3 py-1.5 <%= P.type === k ? 'bg-white text-ink shadow-sm' : 'text-muted' %>"><%= l %></a>
+    <% }) %>
+  </nav>
+  <% if (P.type !== 'perso') { %>
+    <div class="flex items-center gap-1">
+      <a href="<%= url({ date: shift(-1) }) %>" class="btn-ghost size-10 p-0" aria-label="Période précédente">‹</a>
+      <strong class="min-w-40 text-center text-sm"><%= P.libelle.charAt(0).toUpperCase() + P.libelle.slice(1) %></strong>
+      <a href="<%= url({ date: shift(1) }) %>" class="btn-ghost size-10 p-0" aria-label="Période suivante">›</a>
+    </div>
+  <% } %>
+  <form method="get" class="ml-auto flex flex-wrap items-end gap-2">
+    <input type="hidden" name="periode" value="perso"><input type="hidden" name="vue" value="<%= onglet %>">
+    <div class="flex flex-col gap-1"><label for="du" class="text-xs font-semibold text-muted">Du</label><input id="du" name="du" type="date" value="<%= P.du %>" class="h-10 rounded-xl border border-slate-300 px-2"></div>
+    <div class="flex flex-col gap-1"><label for="au" class="text-xs font-semibold text-muted">Au</label><input id="au" name="au" type="date" value="<%= P.au %>" class="h-10 rounded-xl border border-slate-300 px-2"></div>
+    <% if (sites.length) { %>
+      <div class="flex flex-col gap-1"><label for="siteId" class="text-xs font-semibold text-muted">Site</label>
+        <select id="siteId" name="siteId" class="h-10 rounded-xl border border-slate-300 bg-white px-2"><option value="">Tous</option><% sites.forEach((s) => { %><option value="<%= s.id %>" <%= siteId === s.id ? 'selected' : '' %>><%= s.nom %></option><% }) %></select></div>
+    <% } %>
+    <button class="btn-primary h-10">Afficher</button>
+  </form>
+</section>
+
+<nav aria-label="Vues comptables" class="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+  <% Object.entries(onglets).forEach(([k, l]) => { %>
+    <a href="<%= url({ vue: k }) %>" class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold <%= onglet === k ? 'bg-navy text-white' : 'bg-white text-muted shadow-card hover:text-ink' %>" <%- onglet === k ? 'aria-current="page"' : '' %>><%= l %></a>
+  <% }) %>
+</nav>
+
+<% if (onglet === 'resultat') { %>
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <section class="overflow-hidden rounded-2xl bg-white shadow-card">
+      <table class="w-full text-sm">
+        <tbody>
+          <tr class="bg-canvas font-bold"><td class="px-4 py-3">Produits</td><td class="px-4 py-3 text-right"><%= formatAmount(res.totalProduits) %></td></tr>
+          <% res.produits.forEach((c) => { %><tr class="border-b border-slate-100"><td class="px-4 py-2 pl-8"><span class="text-muted"><%= c.compte %></span> · <%= c.libelle %></td><td class="px-4 py-2 text-right"><%= formatAmount(c.montant) %></td></tr><% }) %>
+          <tr class="bg-canvas font-bold"><td class="px-4 py-3">Charges</td><td class="px-4 py-3 text-right"><%= formatAmount(res.totalCharges) %></td></tr>
+          <% res.charges.forEach((c) => { %><tr class="border-b border-slate-100"><td class="px-4 py-2 pl-8"><span class="text-muted"><%= c.compte %></span> · <%= c.libelle %></td><td class="px-4 py-2 text-right"><%= formatAmount(c.montant) %></td></tr><% }) %>
+          <tr class="<%= res.resultat >= 0 ? 'bg-success-50 text-success' : 'bg-danger-50 text-danger' %> text-base font-extrabold"><td class="px-4 py-3">Résultat <%= res.resultat >= 0 ? '(bénéfice)' : '(perte)' %></td><td class="px-4 py-3 text-right"><%= formatFCFA(res.resultat) %></td></tr>
+        </tbody>
+      </table>
+    </section>
+    <aside class="flex flex-col gap-4">
+      <div class="card"><p class="text-sm text-muted">Marge</p><p class="font-display text-3xl font-extrabold"><%= res.totalProduits ? (Math.round((res.resultat / res.totalProduits) * 1000) / 10).toString().replace('.', ',') : 0 %> %</p></div>
+      <div class="card"><p class="text-sm text-muted">Remises accordées (information)</p><p class="font-display text-2xl font-extrabold"><%= formatFCFA(remises) %></p></div>
+      <p class="text-xs text-muted">Généré automatiquement à partir des ventes, encaissements, dépenses et écarts de caisse. Les produits sont hors taxes si la TVA est activée sur le site.</p>
+    </aside>
+  </div>
+<% } else if (onglet === 'tresorerie') { %>
+  <section class="overflow-hidden rounded-2xl bg-white shadow-card">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-sm">
+        <thead><tr class="border-b border-line text-left text-xs text-muted"><th class="px-4 py-3 font-semibold">Compte</th><th class="px-4 py-3 text-right font-semibold">Ouverture</th><th class="px-4 py-3 text-right font-semibold">Entrées</th><th class="px-4 py-3 text-right font-semibold">Sorties</th><th class="px-4 py-3 text-right font-semibold">Clôture</th></tr></thead>
+        <tbody>
+          <% treso.lignes.forEach((c) => { %>
+            <tr class="border-b border-slate-100"><td class="px-4 py-2.5"><span class="text-muted"><%= c.compte %></span> · <%= c.libelle %></td><td class="px-4 py-2.5 text-right"><%= formatAmount(c.ouverture) %></td><td class="px-4 py-2.5 text-right text-success"><%= formatAmount(c.entrees) %></td><td class="px-4 py-2.5 text-right text-danger"><%= formatAmount(c.sorties) %></td><td class="px-4 py-2.5 text-right font-bold"><%= formatAmount(c.cloture) %></td></tr>
+          <% }) %>
+          <tr class="bg-canvas font-bold"><td class="px-4 py-3">Total</td><td class="px-4 py-3 text-right"><%= formatAmount(treso.ouverture) %></td><td class="px-4 py-3 text-right"><%= formatAmount(treso.entrees) %></td><td class="px-4 py-3 text-right"><%= formatAmount(treso.sorties) %></td><td class="px-4 py-3 text-right"><%= formatAmount(treso.cloture) %></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="px-4 py-3 text-xs text-muted">Flux enregistrés dans l'application (hors fonds de caisse initiaux). La caisse (571) correspond aux espèces encaissées moins les sorties et remises au coffre (585).</p>
+  </section>
+<% } else if (onglet === 'balance') { %>
+  <section class="overflow-hidden rounded-2xl bg-white shadow-card">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[640px] text-sm">
+        <thead><tr class="border-b border-line text-left text-xs text-muted"><th class="px-4 py-3 font-semibold">Compte</th><th class="px-4 py-3 font-semibold">Intitulé</th><th class="px-4 py-3 text-right font-semibold">Débit</th><th class="px-4 py-3 text-right font-semibold">Crédit</th><th class="px-4 py-3 text-right font-semibold">Solde</th></tr></thead>
+        <tbody>
+          <% bal.comptes.forEach((c) => { %><tr class="border-b border-slate-100"><td class="px-4 py-2 font-semibold"><%= c.compte %></td><td class="px-4 py-2"><%= c.libelle %></td><td class="px-4 py-2 text-right"><%= A(c.debit) %></td><td class="px-4 py-2 text-right"><%= A(c.credit) %></td><td class="px-4 py-2 text-right font-semibold"><%= c.solde ? formatAmount(Math.abs(c.solde)) + (c.solde > 0 ? ' D' : ' C') : '0' %></td></tr><% }) %>
+          <tr class="bg-canvas font-bold"><td class="px-4 py-3" colspan="2">Total <%= bal.totalDebit === bal.totalCredit ? '· équilibrée' : '· DÉSÉQUILIBRÉE' %></td><td class="px-4 py-3 text-right"><%= formatAmount(bal.totalDebit) %></td><td class="px-4 py-3 text-right"><%= formatAmount(bal.totalCredit) %></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+<% } else { %>
+  <p class="mb-3 text-sm text-muted"><%= ecritures.length %> écriture<%= ecritures.length > 1 ? 's' : '' %><%= ecritures.length > 500 ? ' · 500 premières affichées, export CSV pour le détail complet' : '' %></p>
+  <section class="overflow-hidden rounded-2xl bg-white shadow-card">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[760px] text-sm">
+        <thead><tr class="border-b border-line text-left text-xs text-muted"><th class="px-3 py-3 font-semibold">Date</th><th class="px-3 py-3 font-semibold">Jnl</th><th class="px-3 py-3 font-semibold">Pièce</th><th class="px-3 py-3 font-semibold">Compte</th><th class="px-3 py-3 font-semibold">Libellé</th><th class="px-3 py-3 text-right font-semibold">Débit</th><th class="px-3 py-3 text-right font-semibold">Crédit</th></tr></thead>
+        <% ecritures.slice(0, 500).forEach((e) => { %>
+          <tbody class="border-b border-line">
+            <% e.lignes.forEach((l, i) => { %>
+              <tr>
+                <td class="px-3 py-1.5 text-muted"><%= i ? '' : new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(e.date + 'T00:00:00Z')) %></td>
+                <td class="px-3 py-1.5"><% if (!i) { %><abbr title="<%= journaux[e.journal] %>" class="no-underline"><%= e.journal %></abbr><% } %></td>
+                <td class="px-3 py-1.5 font-semibold"><%= i ? '' : e.piece %></td>
+                <td class="px-3 py-1.5 <%= l.credit ? 'pl-8' : '' %>"><%= l.compte %> <span class="text-xs text-muted"><%= l.libelle %></span></td>
+                <td class="px-3 py-1.5 text-muted"><%= i ? '' : e.libelle %></td>
+                <td class="px-3 py-1.5 text-right"><%= A(l.debit) %></td>
+                <td class="px-3 py-1.5 text-right"><%= A(l.credit) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        <% }) %>
+      </table>
+    </div>
+  </section>
+<% } %>

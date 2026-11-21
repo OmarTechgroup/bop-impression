@@ -1,0 +1,200 @@
+<%
+  const c = commande;
+  const dt = (d) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(d));
+  const remise = c.totalBase - c.total;
+  const actionLabels = { PRETE: 'Marquer prête', LIVREE: 'Marquer livrée', EN_COURS: 'Remettre en cours' };
+%>
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <a href="/commandes" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Commandes</a>
+    <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight"><%= c.numero %></h1>
+    <div class="mt-2 flex flex-wrap items-center gap-2">
+      <%- include('../../partials/statut-badge', { statut: c.statut, labels: statutLabels }) %>
+      <%- include('../../partials/paiement-badge', { commande: c, labels: statutPaiementLabels }) %>
+      <span class="text-sm text-muted">créée le <%= dt(c.createdAt) %> par <%= c.user.prenom %> <%= c.user.nom %><%= c.caisse ? ' · ' + c.caisse.libelle : '' %></span>
+    </div>
+  </div>
+  <% if (c.statut === 'EN_COURS') { %><a href="/commandes/<%= c.id %>/modifier" class="btn-ghost">Modifier</a><% } %>
+</header>
+<%- include('../../partials/flash') %>
+
+<div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  <div class="flex flex-col gap-6">
+    <section class="card flex flex-wrap items-center gap-4">
+      <span aria-hidden="true" class="flex size-12 items-center justify-center rounded-full font-bold <%= c.typeClient === 'REVENDEUR' ? 'bg-violet-100 text-violet-700' : 'bg-brand-50 text-brand' %>"><%= c.clientNom.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() %></span>
+      <div class="flex-1">
+        <p class="font-bold"><% if (c.client) { %><a href="/clients/<%= c.client.id %>"><%= c.clientNom %></a><% } else { %><%= c.clientNom %><% } %></p>
+        <p class="text-sm text-muted"><%= c.clientTelephone || 'Pas de téléphone' %> · <%= c.typeClient === 'REVENDEUR' ? 'Tarif revendeur' : 'Tarif client' %></p>
+      </div>
+      <% if (c.dateLivraison) { %><p class="text-sm"><span class="text-muted">Livraison prévue</span><br><strong><%= new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' }).format(new Date(c.dateLivraison + 'T12:00:00Z')) %></strong></p><% } %>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl bg-white shadow-card">
+      <!-- Téléphone : articles en liste -->
+      <ul class="flex flex-col divide-y divide-line sm:hidden">
+        <% c.lignes.forEach((l) => { const modifie = l.prixBase !== null && l.prixBase !== l.prixUnitaire; %>
+          <li class="flex gap-3 px-4 py-3.5 text-sm">
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold"><%= l.designation %><% if (!l.varianteId) { %> <span class="badge bg-slate-100 text-slate-600">libre</span><% } %></p>
+              <p class="text-xs text-muted"><%= l.quantite %> × <%= formatAmount(l.prixUnitaire) %><% if (modifie) { %> <span class="line-through"><%= formatAmount(l.prixBase) %></span><% } %> · <%= l.modeTarif === 'M2' ? `${String(l.largeur).replace('.', ',')} × ${String(l.hauteur).replace('.', ',')} ${l.uniteMesure}` : l.unite %></p>
+              <% (l.options || []).forEach((o) => { %><p class="text-xs text-muted">+ <%= o.libelle %> (<%= formatAmount(o.supplement) %>)</p><% }) %>
+            </div>
+            <strong class="shrink-0"><%= formatAmount(l.total) %></strong>
+          </li>
+        <% }) %>
+      </ul>
+      <div class="hidden overflow-x-auto sm:block">
+        <table class="w-full min-w-[620px] text-sm">
+          <thead><tr class="border-b border-line text-left text-xs text-muted"><th class="px-4 py-3 font-semibold">Désignation</th><th class="px-4 py-3 font-semibold">Détail</th><th class="px-4 py-3 text-right font-semibold">Qté</th><th class="px-4 py-3 text-right font-semibold">Prix</th><th class="px-4 py-3 text-right font-semibold">Montant</th></tr></thead>
+          <tbody>
+            <% c.lignes.forEach((l) => { const modifie = l.prixBase !== null && l.prixBase !== l.prixUnitaire; %>
+              <tr class="border-b border-slate-100 last:border-0 align-top">
+                <td class="px-4 py-3 font-semibold"><%= l.designation %><% if (!l.varianteId) { %> <span class="badge bg-slate-100 text-slate-600">libre</span><% } %>
+                  <% (l.options || []).forEach((o) => { %><div class="text-xs font-normal text-muted">+ <%= o.libelle %> (<%= formatAmount(o.supplement) %>)</div><% }) %>
+                </td>
+                <td class="px-4 py-3 text-muted"><%= l.modeTarif === 'M2' ? `${String(l.largeur).replace('.', ',')} × ${String(l.hauteur).replace('.', ',')} ${l.uniteMesure} = ${String(l.surface).replace('.', ',')} m²` : l.unite %></td>
+                <td class="px-4 py-3 text-right"><%= l.quantite %></td>
+                <td class="px-4 py-3 text-right"><%= formatAmount(l.prixUnitaire) %><% if (modifie) { %><div class="text-xs text-muted line-through"><%= formatAmount(l.prixBase) %></div><% } %></td>
+                <td class="px-4 py-3 text-right font-bold"><%= formatAmount(l.total) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-col items-end gap-1 bg-canvas px-4 py-3 text-sm">
+        <% if (remise > 0) { %><p class="text-muted">Prix catalogue <%= formatAmount(c.totalBase) %> · remise <%= formatAmount(remise) %></p><% } %>
+        <p class="text-lg">Total <strong class="font-display text-2xl font-extrabold"><%= formatFCFA(c.total) %></strong></p>
+      </div>
+    </section>
+    <% if (c.notes) { %><section class="card text-sm"><h2 class="mb-1 font-bold">Notes</h2><p class="whitespace-pre-line"><%= c.notes %></p></section><% } %>
+  </div>
+
+  <aside class="flex flex-col gap-4">
+    <% const reste = c.resteAPayer(); %>
+    <section class="card flex flex-col gap-3" aria-labelledby="h-paiement">
+      <h2 id="h-paiement" class="font-bold">Paiement</h2>
+      <dl class="grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-xl bg-canvas p-2"><dt class="text-xs text-muted">Total</dt><dd class="font-display text-lg font-extrabold"><%= formatAmount(c.total) %></dd></div>
+        <div class="rounded-xl bg-success-50 p-2"><dt class="text-xs text-success">Encaissé</dt><dd class="font-display text-lg font-extrabold text-success"><%= formatAmount(c.montantPaye) %></dd></div>
+        <div class="rounded-xl <%= reste ? 'bg-danger-50' : 'bg-canvas' %> p-2"><dt class="text-xs <%= reste ? 'text-danger' : 'text-muted' %>">Reste</dt><dd class="font-display text-lg font-extrabold <%= reste ? 'text-danger' : '' %>"><%= formatAmount(reste) %></dd></div>
+      </dl>
+      <% if (reste > 0) { %>
+        <% if (!session) { %>
+          <p class="rounded-xl bg-accent-50 px-3 py-2 text-sm text-accent-ink">Ouvrez votre caisse pour encaisser. <a href="/caisse" class="font-semibold">Ma caisse</a></p>
+        <% } else { %>
+          <a href="/commandes/<%= c.id %>/paiement" class="btn-primary h-12 w-full text-base">Encaisser · reste <%= formatAmount(reste) %> F</a>
+          <p class="text-xs text-muted">Encaissé dans <%= session.caisse.libelle %> : montant, mode et reçu sur l'écran de paiement.</p>
+        <% } %>
+      <% } %>
+      <% if (c.statutPaiement() === 'A_REMBOURSER') { %>
+        <form method="post" action="/commandes/<%= c.id %>/remboursements" class="flex flex-col gap-2 rounded-xl border border-violet-200 p-3">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <p class="text-sm font-semibold text-violet-700">Commande annulée : <%= formatFCFA(c.montantPaye) %> à rembourser</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1"><label for="r-montant" class="text-xs font-semibold text-muted">Montant</label><input id="r-montant" name="montant" inputmode="numeric" required value="<%= c.montantPaye %>" class="h-11 rounded-xl border border-slate-300 px-3 text-right font-bold"></div>
+            <div class="flex flex-col gap-1"><label for="r-mode" class="text-xs font-semibold text-muted">Mode</label><select id="r-mode" name="modePaiementId" class="h-11 rounded-xl border border-slate-300 bg-white px-2"><% modes.forEach((m) => { %><option value="<%= m.id %>"><%= m.libelle %></option><% }) %></select></div>
+          </div>
+          <button class="btn bg-violet-100 text-violet-700" <%= session ? '' : 'disabled' %>>Rembourser</button>
+          <% if (!session) { %><p class="text-xs text-muted">Ouvrez votre caisse pour rembourser.</p><% } %>
+        </form>
+      <% } %>
+      <% if (c.paiements.length) { %>
+        <ul class="flex flex-col divide-y divide-slate-100 text-sm">
+          <% c.paiements.forEach((p) => { const peutAnnuler = !p.annule && p.user.id === user.id && p.session.statut === 'OUVERTE'; %>
+            <li class="py-2">
+              <div class="flex items-center gap-2">
+                <span class="flex-1 <%= p.annule ? 'text-muted line-through' : '' %>"><strong><%= natureLabels[p.nature] %></strong> · <%= p.mode.libelle %></span>
+                <strong class="<%= p.annule ? 'text-muted line-through' : p.sens < 0 ? 'text-violet-700' : 'text-success' %>"><%= p.sens < 0 ? '−' : '+' %><%= formatAmount(p.montant) %></strong>
+              </div>
+              <p class="text-xs text-muted"><%= dt(p.createdAt) %> · <%= p.user.prenom %> <%= p.user.nom %><%= p.annule ? ' · annulé' : '' %></p>
+              <% if (peutAnnuler) { %>
+                <details class="mt-1"><summary class="cursor-pointer text-xs font-semibold text-danger">Annuler ce paiement</summary>
+                  <form method="post" action="/commandes/<%= c.id %>/paiements/<%= p.id %>/annuler" class="mt-2 flex gap-2">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <label for="m-<%= p.id %>" class="sr-only">Motif</label>
+                    <input id="m-<%= p.id %>" name="motif" required maxlength="255" placeholder="Motif" class="h-10 min-w-0 flex-1 rounded-xl border border-slate-300 px-3">
+                    <button class="btn h-10 bg-danger-50 text-danger">Annuler</button>
+                  </form>
+                </details>
+              <% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+    <% if (transitions.length) { %>
+      <section class="card flex flex-col gap-3">
+        <h2 class="font-bold">Avancement</h2>
+        <% transitions.filter((s) => s !== 'ANNULEE').forEach((s) => { %>
+          <form method="post" action="/commandes/<%= c.id %>/statut">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button name="statut" value="<%= s %>" class="<%= s === (c.statut === 'EN_COURS' ? 'PRETE' : 'LIVREE') ? 'btn-primary' : 'btn-ghost' %> h-12 w-full"><%= actionLabels[s] %></button>
+          </form>
+        <% }) %>
+        <% if (transitions.includes('ANNULEE')) { %>
+          <details class="repliable rounded-xl bg-danger-50/60 p-3">
+            <summary class="cursor-pointer text-sm font-semibold text-danger">Annuler la commande</summary>
+            <form method="post" action="/commandes/<%= c.id %>/statut" class="mt-3 flex flex-col gap-2">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="statut" value="ANNULEE">
+              <label for="motif" class="text-xs font-semibold text-muted">Motif</label>
+              <input id="motif" name="motif" required maxlength="255" class="h-11 rounded-xl border border-slate-300 px-3">
+              <button class="btn bg-danger-50 text-danger">Confirmer l'annulation</button>
+            </form>
+          </details>
+        <% } %>
+      </section>
+    <% } %>
+
+    <section id="documents" class="card flex flex-col gap-3" aria-labelledby="h-docs">
+      <h2 id="h-docs" class="font-bold">Devis, factures et reçus</h2>
+      <% if (c.statut !== 'ANNULEE') { %>
+        <div class="grid grid-cols-2 gap-2">
+          <% if (['EN_COURS', 'PRETE'].includes(c.statut)) { %>
+            <form method="post" action="/commandes/<%= c.id %>/documents"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button name="type" value="DEVIS" class="btn-ghost w-full"><%- include('../../partials/icon', { name: 'file', cls: 'size-4' }) %>Devis</button></form>
+          <% } %>
+          <form method="post" action="/commandes/<%= c.id %>/documents"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button name="type" value="FACTURE" class="btn-ghost w-full"><%- include('../../partials/icon', { name: 'receipt', cls: 'size-4' }) %>Facture</button></form>
+        </div>
+      <% } %>
+      <% if (!documents.length) { %>
+        <p class="text-sm text-muted">La facture et les reçus sont émis automatiquement au premier encaissement ou à la livraison.</p>
+      <% } else { %>
+        <ul class="flex flex-col divide-y divide-slate-100">
+          <% documents.forEach((d) => { %>
+            <li class="flex flex-col gap-2 py-2.5">
+              <div class="flex items-center gap-2 text-sm">
+                <span class="flex-1 <%= d.statut === 'ANNULE' ? 'text-muted line-through' : '' %>"><strong><%= docTypeLabels[d.type] %></strong> <%= d.numero %></span>
+                <strong class="<%= d.statut === 'ANNULE' ? 'text-muted' : '' %>"><%= formatAmount(d.montant) %></strong>
+              </div>
+              <% if (d.statut === 'ANNULE') { %><p class="text-xs text-muted"><%= d.motifAnnulation %></p><% } %>
+              <div class="flex flex-wrap gap-2">
+                <a href="/documents/<%= d.id %>/pdf" target="_blank" rel="noopener" class="btn-ghost h-9 px-3 text-xs">Voir</a>
+                <a href="/documents/<%= d.id %>/pdf?dl=1" class="btn-ghost h-9 px-3 text-xs">Télécharger</a>
+                <% if (d.statut === 'EMIS') { %>
+                  <a href="<%= lienWhatsApp(d) %>" target="_blank" rel="noopener" class="btn h-9 bg-[#25D366]/15 px-3 text-xs font-bold text-[#0B6B35]">WhatsApp</a>
+                  <button type="button" hidden data-share data-url="/documents/<%= d.id %>/pdf" data-name="<%= d.numero %>.pdf" data-text="<%= messagePartage(d) %>" class="btn-ghost h-9 px-3 text-xs">Partager…</button>
+                <% } %>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+    <section class="card">
+      <h2 class="mb-3 font-bold">Historique</h2>
+      <ol class="flex flex-col gap-3 text-sm">
+        <% c.evenements.forEach((e) => { %>
+          <li class="flex gap-3">
+            <span aria-hidden="true" class="mt-1.5 size-2.5 shrink-0 rounded-full <%= e.vers === 'ANNULEE' ? 'bg-danger' : e.vers === 'LIVREE' ? 'bg-success' : 'bg-brand' %>"></span>
+            <div>
+              <p class="font-semibold"><%= ({ CREATION: 'Commande créée', MODIFICATION: 'Commande modifiée', PAIEMENT: 'Encaissement', REMBOURSEMENT: 'Remboursement', PAIEMENT_ANNULE: 'Paiement annulé', STOCK: 'Stock' })[e.type] || statutLabels[e.vers] %><%= e.detail ? ' · ' + e.detail : '' %></p>
+              <p class="text-xs text-muted"><%= dt(e.createdAt) %> · <%= e.user.prenom %> <%= e.user.nom %></p>
+            </div>
+          </li>
+        <% }) %>
+      </ol>
+    </section>
+  </aside>
+</div>
+
+<script src="/js/partage.js?v=<%= assetV %>" defer></script>

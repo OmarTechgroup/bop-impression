@@ -1,0 +1,29 @@
+<div class="mx-auto flex max-w-xl flex-col gap-4">
+  <a href="/compte" class="flex items-center gap-3 rounded-2xl bg-navy p-4 text-white">
+    <span aria-hidden="true" class="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-navy"><%= user.initials %></span>
+    <span class="min-w-0 flex-1">
+      <span class="block truncate font-bold"><%= user.name %></span>
+      <span class="block truncate text-sm text-blue-200"><%= user.roleLabel %> · <%= user.siteName %></span>
+    </span>
+    <span class="text-sm font-semibold text-blue-200">Mon compte</span>
+  </a>
+
+  <%- include('../partials/nav-items', { variant: 'liste' }) %>
+
+  <div class="flex flex-col overflow-hidden rounded-2xl bg-white shadow-card">
+    <a href="/notifications" class="flex min-h-14 items-center gap-3 px-4 text-[15px] font-semibold hover:bg-canvas">
+      <span class="flex size-9 items-center justify-center rounded-xl bg-accent-50 text-accent-ink"><%- include('../partials/icon', { name: 'bell', cls: 'size-5' }) %></span>
+      <span class="flex-1">Notifications</span>
+      <% if (locals.notifNonLues) { %><span class="rounded-full bg-accent px-2 py-0.5 text-xs font-extrabold text-navy"><%= notifNonLues %></span><% } %>
+    </a>
+    <button type="button" data-install-app hidden class="flex min-h-14 items-center gap-3 border-t border-slate-100 px-4 text-left text-[15px] font-semibold hover:bg-canvas">
+      <span class="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-ink"><%- include('../partials/icon', { name: 'download', cls: 'size-5' }) %></span>Installer l'application
+    </button>
+    <form method="post" action="/logout" class="border-t border-slate-100">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px] font-semibold text-danger hover:bg-danger-50">
+        <span class="flex size-9 items-center justify-center rounded-xl bg-danger-50"><%- include('../partials/icon', { name: 'logout', cls: 'size-5' }) %></span>Se déconnecter
+      </button>
+    </form>
+  </div>
+</div>

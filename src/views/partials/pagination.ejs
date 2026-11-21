@@ -1,0 +1,35 @@
+<%#
+  Pagination. Paramètres : pagination ({ page, pages, total, debut, fin }), params (filtres à conserver), libelle (ex. 'commandes')
+%>
+<% if (pagination && pagination.total) {
+     const p = pagination;
+     const lien = (n) => '?' + new URLSearchParams({ ...Object.fromEntries(Object.entries(locals.params || {}).filter(([, v]) => v !== '' && v != null)), page: n }).toString();
+     const numeros = [];
+     for (let n = 1; n <= p.pages; n++) {
+       if (n === 1 || n === p.pages || Math.abs(n - p.page) <= 1) numeros.push(n);
+       else if (numeros[numeros.length - 1] !== '…') numeros.push('…');
+     }
+%>
+  <nav aria-label="Pagination" class="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
+    <p class="text-sm text-muted"><strong class="text-ink"><%= p.debut %>–<%= p.fin %></strong> sur <strong class="text-ink"><%= p.total.toLocaleString('fr-FR').replace(/\s/g, ' ') %></strong><%= locals.libelle ? ' ' + libelle : '' %></p>
+    <% if (p.pages > 1) { %>
+      <ul class="flex items-center gap-1">
+        <li>
+          <% if (p.page > 1) { %><a href="<%= lien(p.page - 1) %>" rel="prev" class="flex size-11 items-center justify-center rounded-xl border border-line bg-white text-ink hover:border-brand" aria-label="Page précédente"><%- include('icon', { name: 'back' }) %></a>
+          <% } else { %><span class="flex size-11 items-center justify-center rounded-xl border border-line bg-white text-slate-300" aria-hidden="true"><%- include('icon', { name: 'back' }) %></span><% } %>
+        </li>
+        <% numeros.forEach((n) => { %>
+          <li>
+            <% if (n === '…') { %><span class="flex h-11 w-7 items-center justify-center text-muted">…</span>
+            <% } else if (n === p.page) { %><span aria-current="page" class="flex h-11 min-w-11 items-center justify-center rounded-xl bg-navy px-2 text-sm font-bold text-white"><%= n %></span>
+            <% } else { %><a href="<%= lien(n) %>" class="flex h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-white px-2 text-sm font-semibold text-ink hover:border-brand" aria-label="Page <%= n %>"><%= n %></a><% } %>
+          </li>
+        <% }) %>
+        <li>
+          <% if (p.page < p.pages) { %><a href="<%= lien(p.page + 1) %>" rel="next" class="flex size-11 items-center justify-center rounded-xl border border-line bg-white text-ink hover:border-brand" aria-label="Page suivante"><%- include('icon', { name: 'next' }) %></a>
+          <% } else { %><span class="flex size-11 items-center justify-center rounded-xl border border-line bg-white text-slate-300" aria-hidden="true"><%- include('icon', { name: 'next' }) %></span><% } %>
+        </li>
+      </ul>
+    <% } %>
+  </nav>
+<% } %>

@@ -1,0 +1,37 @@
+<header class="mb-6">
+  <p class="text-sm font-medium text-muted">Aucune caisse ouverte</p>
+  <h1 class="font-display text-3xl font-extrabold tracking-tight">Ouvrir une caisse</h1>
+</header>
+<%- include('../../partials/flash') %>
+
+<% if (!ouvrables.length) { %>
+  <div class="card max-w-xl">
+    <p class="font-semibold">Aucune caisse ne vous est affectée.</p>
+    <p class="mt-1 text-sm text-muted">Demandez à l'administrateur ou au gérant de votre site de vous affecter à une caisse.</p>
+  </div>
+<% } else { %>
+  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <% ouvrables.forEach(({ caisse, session }) => { %>
+      <article class="card flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-muted"><%= caisse.site.nom %> · <span class="font-mono"><%= caisse.code %></span></p>
+            <h2 class="text-lg font-bold"><%= caisse.libelle %></h2>
+          </div>
+          <% if (session) { %>
+            <span class="badge bg-success-50 text-success">Ouverte</span>
+          <% } else { %>
+            <span class="badge bg-slate-100 text-slate-600">Fermée</span>
+          <% } %>
+        </div>
+        <% if (session) { %>
+          <p class="text-sm text-muted">Ouverte par <strong class="text-ink"><%= session.caissier.prenom %> <%= session.caissier.nom %></strong> depuis <%= new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(session.ouvertLe)) %>.</p>
+        <% } else { %>
+          <a href="/caisse/ouvrir/<%= caisse.id %>" class="btn-primary mt-auto h-12 text-base">Ouvrir cette caisse</a>
+        <% } %>
+      </article>
+    <% }) %>
+  </div>
+<% } %>
+
+<div class="mt-6"><%- include('../../partials/dernieres-commandes') %></div>

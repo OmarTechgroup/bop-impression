@@ -1,0 +1,222 @@
+<%
+  const j = tdb.jour;
+  const m = tdb.mois;
+  const qs = (extra) => '?' + new URLSearchParams({ ...(tdb.filtres.siteId ? { siteId: tdb.filtres.siteId } : {}), evol: tdb.evol, ...extra }).toString();
+  const hm = (d) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dakar' }).format(new Date(d));
+  const jourCourt = (s) => new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(s + 'T00:00:00Z'));
+  const portee = user.role === 'ADMIN' ? (tdb.filtres.siteId ? (sites.find((s) => s.id === tdb.filtres.siteId) || {}).nom : 'Tous les sites') : user.role === 'GERANT' ? user.siteName : 'Vos opérations';
+%>
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div class="sr-only lg:not-sr-only">
+    <p class="text-sm font-medium text-muted"><%= new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Dakar' }).format(new Date()) %></p>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">Bonjour <%= user.name.split(' ')[0] %></h1>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <% if (sites.length > 1) { %>
+      <label for="dash-site" class="sr-only">Site</label>
+      <select id="dash-site" data-reload-param="siteId" class="h-11 rounded-xl border border-line bg-white px-3 text-sm font-semibold">
+        <option value="">Tous les sites</option>
+        <% sites.forEach((s) => { %><option value="<%= s.id %>" <%= tdb.filtres.siteId === s.id ? 'selected' : '' %>><%= s.nom %></option><% }) %>
+      </select>
+    <% } %>
+    <% if (can('rapports.view')) { %><a href="/rapports" class="btn-ghost">Rapports</a><% } %>
+    <a href="/commandes/nouvelle" class="btn-accent"><%- include('../partials/icon', { name: 'plus', cls: 'size-4' }) %>Nouvelle commande</a>
+  </div>
+</header>
+<%- include('../partials/flash') %>
+
+<div class="flex flex-col gap-6">
+  <!-- Ligne 1 : indicateurs du jour + stock faible -->
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <section class="card flex flex-col gap-5" aria-labelledby="h-kpi">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <div><h2 id="h-kpi" class="text-lg font-bold">Indicateurs du jour</h2><p class="text-sm text-muted"><%= portee %> · montants en FCFA</p></div>
+        <p class="text-xs text-muted">Mis à jour à <%= hm(new Date()) %></p>
+      </div>
+      <div class="grid gap-4 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
+        <div class="relative overflow-hidden rounded-2xl bg-navy p-5 text-white">
+          <div aria-hidden="true" class="pointer-events-none absolute -top-20 -right-12 size-52 rounded-full bg-brand/50 blur-3xl"></div>
+          <p class="relative text-sm text-blue-200">Chiffre d'affaires</p>
+          <p class="relative mt-1 font-display text-4xl font-extrabold whitespace-nowrap"><%= formatAmount(j.ca) %> <span class="text-base font-bold text-blue-200">FCFA</span></p>
+          <% if (j.variationCa !== null) { %>
+            <p class="relative mt-1 text-sm"><span class="badge <%= j.variationCa >= 0 ? 'bg-success text-white' : 'bg-danger text-white' %>"><%= j.variationCa >= 0 ? '+' : '' %><%= j.variationCa %> %</span> <span class="text-blue-200">par rapport à hier</span></p>
+          <% } else { %><p class="relative mt-1 text-sm text-blue-200">Aucune vente hier pour comparer</p><% } %>
+          <div class="relative mt-4">
+            <div class="flex justify-between text-xs text-blue-200"><span>Taux d'encaissement</span><strong class="text-white"><%= j.tauxEncaissement %> %</strong></div>
+            <div class="mt-1.5 h-2 rounded-full bg-white/15" aria-hidden="true"><div class="h-2 rounded-full bg-accent" style="width: <%= j.tauxEncaissement %>%"></div></div>
+          </div>
+        </div>
+        <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <% [
+            { l: 'Commandes', v: String(j.nbCommandes), s: `${j.enAttente} en cours ou prêtes`, href: '/commandes' },
+            { l: 'Panier moyen', v: formatAmount(j.panierMoyen), s: 'FCFA par commande' },
+            { l: 'Encaissé', v: formatAmount(j.encaisseNet), s: j.ca ? `${j.tauxEncaissement} % du CA` : 'net des remboursements', tone: 'text-success' },
+            { l: 'Reste à recouvrer', v: formatAmount(tdb.creances.montant), s: `${tdb.creances.nombre} commande${tdb.creances.nombre > 1 ? 's' : ''} · voir`, href: '/commandes?paiement=reste', tone: tdb.creances.montant ? 'text-danger' : '' },
+            { l: 'Dépenses', v: formatAmount(j.depenses), s: j.ca ? `${Math.round((j.depenses / j.ca) * 100)} % du CA` : "aujourd'hui", href: '/depenses' },
+            { l: 'Espèces en caisses', v: formatAmount(tdb.soldeCaisses), s: `${tdb.caisses.length} caisse${tdb.caisses.length > 1 ? 's' : ''} ouverte${tdb.caisses.length > 1 ? 's' : ''}` },
+          ].forEach((k) => { %>
+            <div class="rounded-2xl bg-canvas p-3.5">
+              <dt class="text-xs font-semibold text-muted"><%= k.l %></dt>
+              <dd class="mt-1 font-display text-xl font-extrabold whitespace-nowrap sm:text-2xl <%= k.tone || 'text-ink' %>"><%= k.v %></dd>
+              <dd class="text-xs text-muted"><% if (k.href) { %><a href="<%= k.href %>" class="font-semibold"><%= k.s %></a><% } else { %><%= k.s %><% } %></dd>
+            </div>
+          <% }) %>
+        </dl>
+      </div>
+    </section>
+
+    <section class="card flex flex-col gap-3" aria-labelledby="h-stock">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="h-stock" class="text-lg font-bold">Stock faible <% if (stockAlertes.length) { %><span class="badge bg-accent-50 text-accent-ink"><%= stockAlertes.length %></span><% } %></h2>
+        <% if (can('stock.view')) { %><a href="/stock?alertes=1" class="text-sm font-semibold">Voir</a><% } %>
+      </div>
+      <% if (!stockAlertes.length) { %>
+        <p class="rounded-xl bg-success-50 px-3 py-3 text-sm font-semibold text-success">Aucun article sous son seuil d'alerte.</p>
+      <% } else { %>
+        <ul class="flex flex-col gap-3">
+          <% stockAlertes.forEach((a) => { const pct = Math.max(0, Math.min(100, Math.round((a.quantite / a.seuil) * 100))); %>
+            <li class="flex flex-col gap-1 text-sm">
+              <div class="flex justify-between gap-2"><span class="truncate font-semibold"><%= a.libelle %></span><strong class="<%= a.quantite <= 0 ? 'text-danger' : 'text-accent-ink' %>"><%= a.quantite %> / <%= a.seuil %></strong></div>
+              <div class="h-1.5 rounded-full bg-slate-100" aria-hidden="true"><div class="h-1.5 rounded-full <%= a.quantite <= 0 ? 'bg-danger' : 'bg-accent' %>" style="width: <%= pct %>%"></div></div>
+              <span class="text-xs text-muted"><%= a.depot %></span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+
+  <!-- Ligne 2 : évolution + caisses en direct -->
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <section class="card flex flex-col gap-4" aria-labelledby="h-evol">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 id="h-evol" class="text-lg font-bold">Revenus, dépenses et bénéfice</h2><p class="text-sm text-muted">Survolez une barre pour le détail</p></div>
+        <nav aria-label="Période du graphique" class="flex rounded-xl bg-canvas p-1 text-sm font-semibold">
+          <% [['30j', '30 jours'], ['6m', '6 mois'], ['12m', '12 mois']].forEach(([k, l]) => { %>
+            <a href="<%= qs({ evol: k }) %>" class="rounded-lg px-3 py-1.5 <%= tdb.evol === k ? 'bg-white text-ink shadow-sm' : 'text-muted' %>" <%- tdb.evol === k ? 'aria-current="true"' : '' %>><%= l %></a>
+          <% }) %>
+        </nav>
+      </div>
+      <dl class="grid grid-cols-3 gap-3">
+        <% const t = tdb.evolutionTotaux; [['Revenus', t.ventes, 'text-brand'], ['Dépenses', t.depenses, 'text-accent-ink'], ['Bénéfice', t.benefice, t.benefice >= 0 ? 'text-success' : 'text-danger']].forEach(([l, v, tone]) => { %>
+          <div><dt class="text-xs font-semibold text-muted"><%= l %></dt><dd class="font-display text-xl font-extrabold <%= tone %>"><%= formatAmount(v) %></dd><% if (l === 'Bénéfice' && t.ventes) { %><dd class="text-xs text-muted">marge <%= (Math.round((t.benefice / t.ventes) * 1000) / 10).toString().replace('.', ',') %> %</dd><% } %></div>
+        <% }) %>
+      </dl>
+      <%- include('../partials/chart-evolution', { points: tdb.evolution }) %>
+    </section>
+
+    <section class="card flex flex-col gap-3" aria-labelledby="h-caisses">
+      <div class="flex items-center justify-between"><h2 id="h-caisses" class="text-lg font-bold">Caisses en direct</h2><% if (can('sessions.view')) { %><a href="/caisse" class="text-sm font-semibold">Tout voir</a><% } %></div>
+      <% if (!tdb.caisses.length) { %><p class="text-sm text-muted">Aucune caisse ouverte.</p><% } %>
+      <ul class="flex flex-col gap-3">
+        <% tdb.caisses.forEach((c) => { const s = c.session; const pct = c.plafond ? Math.min(100, Math.round((c.especes / c.plafond) * 100)) : 0; %>
+          <li class="rounded-2xl bg-canvas p-3">
+            <div class="flex items-center gap-3">
+              <span aria-hidden="true" class="flex size-9 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand"><%= (s.caissier.prenom[0] || '') + (s.caissier.nom[0] || '') %></span>
+              <div class="min-w-0 flex-1"><p class="truncate text-sm font-bold"><%= s.caisse.libelle %></p><p class="text-xs text-muted"><%= s.caissier.prenom %> <%= s.caissier.nom ? s.caissier.nom[0] + '.' : '' %> · depuis <%= hm(s.ouvertLe) %></p></div>
+              <span class="badge bg-success-50 text-success">Ouverte</span>
+            </div>
+            <% if (c.plafond) { %>
+              <div class="mt-2 flex justify-between text-xs"><span class="text-muted">Espèces / plafond</span><strong><%= formatAmount(c.especes) %> / <%= formatAmount(c.plafond) %></strong></div>
+              <div class="mt-1 h-1.5 rounded-full bg-slate-100" aria-hidden="true"><div class="h-1.5 rounded-full <%= pct >= 85 ? 'bg-danger' : 'bg-brand' %>" style="width: <%= pct %>%"></div></div>
+              <% if (pct >= 85) { %><p class="mt-1 text-xs font-semibold text-danger">Proche du plafond : remise au coffre conseillée.</p><% } %>
+            <% } else { %><p class="mt-2 text-xs text-muted">Espèces : <strong class="text-ink"><%= formatAmount(c.especes) %></strong></p><% } %>
+          </li>
+        <% }) %>
+        <% tdb.aValider.forEach((s) => { %>
+          <li class="rounded-2xl bg-accent-50 p-3 text-sm">
+            <p class="font-semibold text-accent-ink"><%= s.caisse.libelle %> · clôture à valider</p>
+            <p class="text-xs text-muted">Écart de <%= formatFCFA(s.ecart) %></p>
+            <a href="/caisse/sessions/<%= s.id %>" class="text-xs font-bold">Examiner et valider</a>
+          </li>
+        <% }) %>
+      </ul>
+      <% if (tdb.caisses.length) { %><p class="mt-auto flex justify-between border-t border-line pt-3 text-sm"><span class="text-muted">Total espèces en caisses</span><strong><%= formatFCFA(tdb.soldeCaisses) %></strong></p><% } %>
+    </section>
+  </div>
+
+  <!-- Ligne 3 : commandes à suivre + top prestations -->
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <section class="card flex flex-col gap-3 p-0" aria-labelledby="h-suivre">
+      <div class="flex items-center justify-between px-5 pt-5"><h2 id="h-suivre" class="text-lg font-bold">Commandes à suivre</h2><a href="/commandes" class="text-sm font-semibold">Toutes les commandes</a></div>
+      <% if (!tdb.aSuivre.length) { %><p class="px-5 pb-5 text-sm text-muted">Aucune commande en cours.</p><% } else { %>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[560px] text-sm">
+            <thead><tr class="border-y border-line text-left text-xs text-muted"><th class="px-5 py-2 font-semibold">Commande</th><th class="px-3 py-2 font-semibold">Client</th><th class="px-3 py-2 font-semibold">Livraison</th><th class="px-3 py-2 font-semibold">Statut</th><th class="px-5 py-2 text-right font-semibold">Reste à payer</th></tr></thead>
+            <tbody>
+              <% const today = new Date().toISOString().slice(0, 10);
+                 tdb.aSuivre.forEach((c) => { const resume = c.lignes.slice(0, 2).map((l) => `${l.designation} × ${l.quantite}`).join(', ') + (c.lignes.length > 2 ? '…' : ''); const retard = c.dateLivraison && c.dateLivraison < today; %>
+                <tr class="border-b border-slate-100 last:border-0">
+                  <td class="px-5 py-3"><a href="/commandes/<%= c.id %>" class="font-bold text-ink"><%= c.numero %></a><p class="max-w-56 truncate text-xs text-muted"><%= resume %></p></td>
+                  <td class="px-3 py-3"><%= c.clientNom %><% if (c.typeClient === 'REVENDEUR') { %><p class="text-xs text-violet-700">Revendeur</p><% } %></td>
+                  <td class="px-3 py-3 <%= retard ? 'font-bold text-danger' : '' %>"><%= c.dateLivraison ? (c.dateLivraison === today ? "Aujourd'hui" : jourCourt(c.dateLivraison)) : '—' %><%= retard ? ' · en retard' : '' %></td>
+                  <td class="px-3 py-3"><div class="flex flex-wrap gap-1"><%- include('../partials/statut-badge', { statut: c.statut, labels: statutLabels }) %><%- include('../partials/paiement-badge', { commande: c, labels: statutPaiementLabels }) %></div></td>
+                  <td class="px-5 py-3 text-right font-bold <%= c.resteAPayer() ? 'text-danger' : 'text-success' %>"><%= formatAmount(c.resteAPayer()) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card flex flex-col gap-3" aria-labelledby="h-top">
+      <div><h2 id="h-top" class="text-lg font-bold">Top prestations</h2><p class="text-sm text-muted"><%= m.libelle.charAt(0).toUpperCase() + m.libelle.slice(1) %><% if (m.top.length > 5) { %> · le top 5 fait <%= m.top.slice(0, 5).reduce((s, x) => s + x.part, 0) %> % du CA<% } %></p></div>
+      <% if (!m.top.length) { %><p class="text-sm text-muted">Pas encore de vente ce mois-ci.</p><% } %>
+      <ol class="flex flex-col gap-3">
+        <% m.top.slice(0, 5).forEach((x, i) => { %>
+          <li class="flex items-center gap-3">
+            <span aria-hidden="true" class="flex size-8 shrink-0 items-center justify-center rounded-lg font-display font-extrabold <%= i === 0 ? 'bg-accent text-navy' : 'bg-canvas text-muted' %>"><%= i + 1 %></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex justify-between gap-2"><span class="truncate text-sm font-semibold"><%= x.designation %></span><strong class="text-sm"><%= formatAmount(x.ca) %></strong></div>
+              <div class="mt-1 h-1.5 rounded-full bg-slate-100" aria-hidden="true"><div class="h-1.5 rounded-full bg-brand" style="width: <%= Math.max(4, Math.round((x.ca / m.top[0].ca) * 100)) %>%"></div></div>
+              <p class="mt-0.5 text-xs text-muted"><%= x.m2 ? `${String(x.surface).replace('.', ',')} m²` : `${x.quantite} ${x.unite || ''}` %> · <%= x.part %> % du CA</p>
+            </div>
+          </li>
+        <% }) %>
+      </ol>
+      <% if (can('rapports.view')) { %><a href="/rapports?periode=mois" class="mt-auto text-sm font-semibold">Voir le rapport complet</a><% } %>
+    </section>
+  </div>
+
+  <!-- Ligne 4 : ventes 7 jours, modes, catégories -->
+  <div class="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+    <section class="card flex flex-col gap-3" aria-labelledby="h-7j">
+      <h2 id="h-7j" class="text-lg font-bold">Ventes et encaissements · 7 jours</h2>
+      <%- include('../partials/chart-ventes', { points: tdb.semaine }) %>
+    </section>
+
+    <section class="card flex flex-col gap-3" aria-labelledby="h-modes">
+      <div><h2 id="h-modes" class="text-lg font-bold">Encaissements par mode</h2><p class="text-sm text-muted">Aujourd'hui</p></div>
+      <p><span class="font-display text-3xl font-extrabold"><%= formatAmount(j.encaisseNet) %></span> <span class="text-sm text-muted">FCFA encaissés</span></p>
+      <% if (!j.parMode.length) { %><p class="text-sm text-muted">Aucun encaissement aujourd'hui.</p><% } %>
+      <ul class="flex flex-col gap-3">
+        <% const modeTones = ['bg-success', 'bg-sky', 'bg-accent', 'bg-brand', 'bg-violet-500', 'bg-slate-400'];
+           j.parMode.forEach((x, i) => { const pct = j.encaisseNet ? Math.round((x.montant / j.encaisseNet) * 100) : 0; %>
+          <li>
+            <div class="flex justify-between text-sm"><span class="font-semibold"><%= x.libelle %> <span class="font-normal text-muted"><%= pct %> %</span></span><strong><%= formatAmount(x.montant) %></strong></div>
+            <div class="mt-1 h-2 rounded-full bg-slate-100" aria-hidden="true"><div class="h-2 rounded-full <%= modeTones[i % modeTones.length] %>" style="width: <%= Math.max(0, pct) %>%"></div></div>
+          </li>
+        <% }) %>
+      </ul>
+      <% tdb.caisses.filter((c) => c.plafond && c.especes / c.plafond >= 0.85).forEach((c) => { %>
+        <p class="rounded-xl bg-danger-50 px-3 py-2 text-xs font-semibold text-danger"><%= c.session.caisse.libelle %> approche du plafond d'espèces : une remise au coffre est conseillée.</p>
+      <% }) %>
+    </section>
+
+    <section class="card flex flex-col gap-3" aria-labelledby="h-depcat">
+      <div><h2 id="h-depcat" class="text-lg font-bold">Dépenses par catégorie</h2><p class="text-sm text-muted"><%= m.libelle.charAt(0).toUpperCase() + m.libelle.slice(1) %></p></div>
+      <p><span class="font-display text-3xl font-extrabold"><%= formatAmount(m.depenses) %></span> <% if (m.variationDepenses !== null) { %><span class="text-sm <%= m.variationDepenses > 0 ? 'text-danger' : 'text-success' %>"><%= m.variationDepenses > 0 ? '+' : '' %><%= m.variationDepenses %> % vs mois précédent</span><% } %></p>
+      <% if (!m.depParCategorie.length) { %><p class="text-sm text-muted">Aucune dépense ce mois-ci.</p><% } %>
+      <ul class="flex flex-col gap-3">
+        <% m.depParCategorie.slice(0, 6).forEach((c) => { const pct = m.depenses ? Math.round((c.montant / m.depenses) * 100) : 0; %>
+          <li>
+            <div class="flex justify-between gap-2 text-sm"><span class="truncate font-semibold"><%= c.nom %></span><strong><%= formatAmount(c.montant) %></strong></div>
+            <div class="mt-1 h-2 rounded-full bg-slate-100" aria-hidden="true"><div class="h-2 rounded-full bg-accent" style="width: <%= pct %>%"></div></div>
+            <p class="text-xs text-muted"><%= pct %> % du total<% if (c.variation !== null) { %> · <%= c.variation > 0 ? '+' : '' %><%= c.variation %> % vs mois précédent<% } %></p>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  </div>
+</div>

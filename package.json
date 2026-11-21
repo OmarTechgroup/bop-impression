@@ -1,0 +1,74 @@
+{
+  "name": "adapub-gestion",
+  "version": "1.4.0",
+  "private": true,
+  "description": "PWA de gestion caisse, commandes, stock et comptabilité pour BOP Impression",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n web,css -c blue,magenta \"npm:dev:web\" \"npm:dev:css\"",
+    "dev:web": "node --watch-path=src --watch-path=public src/server.js",
+    "dev:css": "tailwindcss -i src/styles/input.css -o public/css/app.css --watch",
+    "build": "npm run build:css",
+    "build:css": "tailwindcss -i src/styles/input.css -o public/css/app.css --minify",
+    "start": "node src/server.js",
+    "db:migrate": "sequelize-cli db:migrate",
+    "db:migrate:undo": "sequelize-cli db:migrate:undo",
+    "db:seed": "sequelize-cli db:seed:all",
+    "db:demo": "node scripts/demo.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "jest"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/tests"
+    ]
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
+    "csrf-sync": "^4.2.1",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-ejs-layouts": "^2.5.1",
+    "express-mysql-session": "^3.0.3",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "firebase-admin": "^14.5.0",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "mysql2": "^3.24.6",
+    "pdfkit": "^0.17.2",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "sequelize": "^6.37.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/cli": "^4.3.5",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.14.0",
+    "jest": "^30.5.2",
+    "pino-pretty": "^13.2.0",
+    "prettier": "^3.10.1",
+    "puppeteer-core": "25.16.0",
+    "sequelize-cli": "^6.6.5",
+    "sqlite3": "^6.0.1",
+    "supertest": "^7.3.2",
+    "tailwindcss": "^4.3.5"
+  },
+  "overrides": {
+    "express-mysql-session": {
+      "mysql2": "$mysql2"
+    }
+  }
+}

@@ -1,0 +1,154 @@
+<%
+  const c = commande;
+  const reste = c.resteAPayer();
+  const pct = c.total > 0 ? Math.min(100, Math.round((c.montantPaye / c.total) * 100)) : 0;
+  const dt = (d) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dakar' }).format(new Date(d));
+  const STYLE_MODE = {
+    ESPECES: { court: 'ESP', cls: 'bg-brand-50 text-brand' },
+    WAVE: { court: 'W', cls: 'bg-sky-50 text-sky-ink' },
+    OM: { court: 'OM', cls: 'bg-accent-50 text-accent-ink' },
+    FREE: { court: 'FM', cls: 'bg-red-50 text-red-700' },
+  };
+  const style = (m) => STYLE_MODE[m.code] || { court: m.code.slice(0, 3), cls: 'bg-slate-100 text-ink' };
+  const principaux = modes.slice(0, 3);
+  const autres = modes.slice(3);
+  const peutEncaisser = reste > 0 && session && c.statut !== 'ANNULEE';
+%>
+<header class="mb-5 hidden lg:block">
+  <a href="/commandes/<%= c.id %>" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %><%= c.numero %></a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Paiement</h1>
+  <p class="text-sm text-muted"><%= c.clientNom %></p>
+</header>
+<%- include('../../partials/flash') %>
+
+<div class="mx-auto grid max-w-5xl grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-6">
+  <div class="flex flex-col gap-3">
+    <section class="flex items-center gap-4 rounded-[20px] bg-white p-4" aria-label="Avancement du paiement">
+      <div role="img" aria-label="<%= pct %> % payé" class="flex size-26 shrink-0 items-center justify-center rounded-full" style="background: conic-gradient(#0f7b4f 0 <%= pct %>%, #f1f5f9 <%= pct %>% 100%)">
+        <div class="flex size-20 flex-col items-center justify-center rounded-full bg-white">
+          <span class="font-display text-xl font-extrabold"><%= pct %> %</span><span class="text-[11px] text-muted">payé</span>
+        </div>
+      </div>
+      <dl class="flex flex-1 flex-col gap-1.5 text-sm">
+        <div class="flex justify-between"><dt class="text-muted">Total</dt><dd class="font-bold"><%= formatAmount(c.total) %></dd></div>
+        <div class="flex justify-between"><dt class="text-muted">Déjà payé</dt><dd class="font-bold text-success"><%= formatAmount(c.montantPaye) %></dd></div>
+        <div class="flex items-baseline justify-between border-t border-dashed border-slate-300 pt-1.5"><dt class="font-semibold">Reste</dt><dd class="font-display text-lg font-extrabold <%= reste > 0 ? 'text-accent-ink' : 'text-success' %>"><%= formatAmount(reste) %> F</dd></div>
+      </dl>
+    </section>
+
+    <% if (reste > 0 && c.statut !== 'ANNULEE') { %>
+      <section class="flex flex-col gap-3 rounded-[20px] bg-white p-4" aria-labelledby="h-encaisser">
+        <h2 id="h-encaisser" class="text-[15px] font-bold">Encaisser</h2>
+        <% if (!session) { %>
+          <p class="rounded-xl bg-accent-50 px-3 py-2 text-sm text-accent-ink">Ouvrez votre caisse pour encaisser. <a href="/caisse" class="font-semibold">Ma caisse</a></p>
+        <% } else { %>
+          <form id="form-paiement" method="post" action="/commandes/<%= c.id %>/paiements" data-paiement-form data-reste="<%= reste %>" class="flex flex-col gap-3" novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="retour" value="paiement">
+            <div class="flex flex-col gap-1">
+              <label for="p-montant" class="text-xs font-semibold text-muted">Montant reçu (FCFA)</label>
+              <input id="p-montant" name="montant" inputmode="numeric" required value="<%= reste %>" data-montant autocomplete="off"
+                class="h-14 rounded-[14px] border-2 border-brand px-3.5 font-display text-[26px] font-extrabold">
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-rapide="<%= reste %>" class="h-10 flex-[1.3] rounded-[10px] bg-navy text-[13px] font-bold text-white">Solder tout</button>
+              <button type="button" data-rapide="<%= Math.max(1, Math.round(reste / 2)) %>" class="h-10 flex-1 rounded-[10px] border border-slate-300 bg-white text-[13px] font-semibold">50 %</button>
+              <% if (reste > 10000) { %><button type="button" data-rapide="10000" class="h-10 flex-1 rounded-[10px] border border-slate-300 bg-white text-[13px] font-semibold">10 000</button><% } %>
+            </div>
+            <fieldset>
+              <legend class="sr-only">Mode de paiement</legend>
+              <div class="grid grid-cols-3 gap-2">
+                <% principaux.forEach((m, i) => { const st = style(m); %>
+                  <label class="flex h-18 cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] border border-line bg-white text-[13px] font-bold has-checked:border-2 has-checked:border-brand has-checked:bg-brand-50">
+                    <input type="radio" name="modePaiementId" value="<%= m.id %>" data-libelle="<%= m.libelle %>" class="sr-only" <%= i === 0 ? 'checked' : '' %>>
+                    <span aria-hidden="true" class="flex size-8 items-center justify-center rounded-full text-[11px] font-extrabold <%= st.cls %>"><%= st.court %></span><%= m.libelle.replace('Orange Money', 'Orange M.') %>
+                  </label>
+                <% }) %>
+              </div>
+              <% if (autres.length) { %>
+                <details class="mt-2">
+                  <summary class="cursor-pointer text-[13px] font-semibold text-brand">Autre mode (<%= autres.map((m) => m.libelle).join(', ') %>)</summary>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <% autres.forEach((m) => { %>
+                      <label class="flex min-h-11 cursor-pointer items-center rounded-xl border border-line px-3 text-sm font-semibold has-checked:border-2 has-checked:border-brand has-checked:bg-brand-50">
+                        <input type="radio" name="modePaiementId" value="<%= m.id %>" data-libelle="<%= m.libelle %>" class="sr-only"><%= m.libelle %>
+                      </label>
+                    <% }) %>
+                  </div>
+                </details>
+              <% } %>
+            </fieldset>
+            <p class="text-xs text-muted">Encaissé dans <%= session.caisse.libelle %> · un reçu est émis automatiquement.</p>
+          </form>
+        <% } %>
+      </section>
+    <% } %>
+
+    <% if (c.statutPaiement() === 'A_REMBOURSER') { %>
+      <form method="post" action="/commandes/<%= c.id %>/remboursements" class="flex flex-col gap-2 rounded-[20px] border border-violet-200 bg-white p-4">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="retour" value="paiement">
+        <p class="text-sm font-semibold text-violet-700">Commande annulée : <%= formatFCFA(c.montantPaye) %> à rembourser</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex flex-col gap-1"><label for="r-montant" class="text-xs font-semibold text-muted">Montant</label><input id="r-montant" name="montant" inputmode="numeric" required value="<%= c.montantPaye %>" class="h-11 rounded-xl border border-slate-300 px-3 text-right font-bold"></div>
+          <div class="flex flex-col gap-1"><label for="r-mode" class="text-xs font-semibold text-muted">Mode</label><select id="r-mode" name="modePaiementId" class="h-11 rounded-xl border border-slate-300 bg-white px-2"><% modes.forEach((m) => { %><option value="<%= m.id %>"><%= m.libelle %></option><% }) %></select></div>
+        </div>
+        <button class="btn bg-violet-100 text-violet-700" <%= session ? '' : 'disabled' %>>Rembourser</button>
+      </form>
+    <% } %>
+  </div>
+
+  <section class="flex flex-col gap-2.5 self-start rounded-[20px] bg-white p-4" aria-labelledby="h-historique">
+    <h2 id="h-historique" class="text-[15px] font-bold">Historique</h2>
+    <ol class="flex flex-col">
+      <% c.paiements.forEach((p) => { const recu = recus.get(p.id); const peutAnnuler = !p.annule && p.user.id === user.id && p.session.statut === 'OUVERTE'; %>
+        <li class="flex gap-3 text-sm">
+          <div aria-hidden="true" class="flex flex-col items-center"><span class="mt-1 size-3 rounded-full <%= p.annule ? 'bg-slate-300' : p.sens < 0 ? 'bg-violet-500' : 'bg-success' %>"></span><span class="w-0.5 flex-1 bg-line"></span></div>
+          <div class="min-w-0 flex-1 pb-3">
+            <div class="flex items-start gap-2">
+              <p class="min-w-0 flex-1 font-semibold <%= p.annule ? 'text-muted line-through' : '' %>"><%= natureLabels[p.nature] %> · <%= p.mode.libelle %></p>
+              <strong class="<%= p.annule ? 'text-muted line-through' : p.sens < 0 ? 'text-violet-700' : '' %>"><%= p.sens < 0 ? '−' : '' %><%= formatAmount(p.montant) %></strong>
+            </div>
+            <p class="text-xs text-muted"><%= dt(p.createdAt) %> · <%= p.user.prenom %><% if (recu) { %> · <a href="/documents/<%= recu.id %>/pdf" target="_blank" rel="noopener">Reçu <%= recu.numero %></a><% } %><%= p.annule ? ' · annulé' : '' %></p>
+            <% if (peutAnnuler) { %>
+              <details class="mt-1"><summary class="cursor-pointer text-xs font-semibold text-danger">Annuler ce paiement</summary>
+                <form method="post" action="/commandes/<%= c.id %>/paiements/<%= p.id %>/annuler" class="mt-2 flex gap-2">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="retour" value="paiement">
+                  <label for="m-<%= p.id %>" class="sr-only">Motif</label>
+                  <input id="m-<%= p.id %>" name="motif" required maxlength="255" placeholder="Motif" class="h-10 min-w-0 flex-1 rounded-xl border border-slate-300 px-3">
+                  <button class="btn h-10 bg-danger-50 text-danger">Annuler</button>
+                </form>
+              </details>
+            <% } %>
+          </div>
+        </li>
+      <% }) %>
+      <% if (reste > 0 && c.statut !== 'ANNULEE') { %>
+        <li class="flex gap-3 text-sm text-slate-500">
+          <span aria-hidden="true" class="mt-1 block size-3 rounded-full border-2 border-dashed border-slate-300"></span>
+          <p class="flex-1">Prochain paiement · un reçu est généré automatiquement</p>
+        </li>
+      <% } %>
+      <% if (!c.paiements.length && !(reste > 0)) { %><li class="text-sm text-muted">Aucun paiement.</li><% } %>
+    </ol>
+  </section>
+</div>
+
+<!-- Barre d'action : fixe en bas sur téléphone -->
+<div class="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-2.5 border-t border-line bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:static lg:mx-auto lg:mt-6 lg:max-w-5xl lg:rounded-2xl lg:border">
+  <% if (peutEncaisser) { %>
+    <button type="submit" form="form-paiement" data-encaisser class="btn-primary h-13 w-full rounded-[14px] text-base">Encaisser <span data-montant-txt><%= formatAmount(reste) %></span> F en <span data-mode-txt><%= principaux[0] ? principaux[0].libelle : '' %></span></button>
+  <% } else if (reste <= 0) { %>
+    <p class="flex h-13 items-center justify-center rounded-[14px] bg-success-50 font-bold text-success"><%- include('../../partials/icon', { name: 'check' }) %>&nbsp;Commande entièrement payée</p>
+  <% } %>
+  <div class="grid grid-cols-2 gap-2">
+    <% if (facture) { %>
+      <a href="/documents/<%= facture.id %>/pdf" target="_blank" rel="noopener" class="flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 text-sm font-semibold text-ink no-underline"><%- include('../../partials/icon', { name: 'file', cls: 'size-[18px]' }) %>Voir la facture</a>
+      <a href="<%= lienWhatsApp(facture) %>" target="_blank" rel="noopener" class="flex h-11 items-center justify-center gap-2 rounded-xl bg-success-50 text-sm font-bold text-[#0b5e3c] no-underline"><%- include('../../partials/icon', { name: 'whatsapp', cls: 'size-[18px]' }) %>WhatsApp</a>
+    <% } else { %>
+      <a href="/commandes/<%= c.id %>#documents" class="col-span-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 text-sm font-semibold text-ink no-underline"><%- include('../../partials/icon', { name: 'file', cls: 'size-[18px]' }) %>Devis et factures</a>
+    <% } %>
+  </div>
+</div>
+<script src="/js/paiement.js?v=<%= assetV %>" defer></script>

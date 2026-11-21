@@ -1,0 +1,37 @@
+<header class="mb-6">
+  <a href="/catalogue" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Catalogue</a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Catégories</h1>
+</header>
+<%- include('../../partials/flash') %>
+
+<div class="flex max-w-3xl flex-col gap-3">
+  <% categories.forEach((c) => { %>
+    <form method="post" action="/catalogue/categories" class="card flex flex-wrap items-end gap-3 p-4 <%= c.actif ? '' : 'opacity-60' %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="id" value="<%= c.id %>">
+      <div class="flex min-w-48 flex-1 flex-col gap-1">
+        <label for="cat-<%= c.id %>" class="text-xs font-semibold text-muted">Nom</label>
+        <input id="cat-<%= c.id %>" name="nom" value="<%= c.nom %>" class="h-11 rounded-lg border border-slate-300 px-3">
+      </div>
+      <div class="flex w-24 flex-col gap-1">
+        <label for="ord-<%= c.id %>" class="text-xs font-semibold text-muted">Ordre</label>
+        <input id="ord-<%= c.id %>" name="ordre" value="<%= c.ordre %>" inputmode="numeric" class="h-11 rounded-lg border border-slate-300 px-3">
+      </div>
+      <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="actif" <%= c.actif ? 'checked' : '' %> class="size-4 accent-brand"> Active</label>
+      <button class="btn-ghost">Enregistrer</button>
+    </form>
+  <% }) %>
+
+  <form method="post" action="/catalogue/categories" class="card flex flex-wrap items-end gap-3 border-dashed p-4">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="flex min-w-48 flex-1 flex-col gap-1">
+      <label for="cat-new" class="text-xs font-semibold text-muted">Nouvelle catégorie</label>
+      <input id="cat-new" name="nom" class="h-11 rounded-lg border border-slate-300 px-3" placeholder="Ex. Signalétique">
+    </div>
+    <div class="flex w-24 flex-col gap-1">
+      <label for="ord-new" class="text-xs font-semibold text-muted">Ordre</label>
+      <input id="ord-new" name="ordre" value="<%= categories.length %>" inputmode="numeric" class="h-11 rounded-lg border border-slate-300 px-3">
+    </div>
+    <button class="btn-primary">Ajouter</button>
+  </form>
+</div>

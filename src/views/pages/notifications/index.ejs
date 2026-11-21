@@ -1,0 +1,38 @@
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div><h1 class="font-display text-3xl font-extrabold tracking-tight">Notifications</h1><p class="text-sm text-muted"><%= locals.notifNonLues ? `${notifNonLues} non lue(s)` : "Tout est lu" %> · <%= pagination.total %> au total</p></div>
+  <% if (locals.notifNonLues) { %>
+    <form method="post" action="/notifications/lues">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn-ghost">Tout marquer comme lu</button>
+    </form>
+  <% } %>
+</header>
+<%- include('../../partials/flash') %>
+
+<% if (webPush) { %>
+  <section class="card mb-5 flex flex-wrap items-center gap-3" data-push-card data-config="<%= JSON.stringify(webPush) %>" hidden>
+    <p class="min-w-0 flex-1 text-sm"><strong>Notifications sur cet appareil</strong><br><span class="text-muted" data-push-status>Recevez les alertes même quand l'application est fermée.</span></p>
+    <button type="button" data-push-enable class="btn-primary">Activer</button>
+  </section>
+  <script src="/js/push.js?v=<%= assetV %>" defer></script>
+<% } %>
+
+<% if (!notifications.length) { %>
+  <div class="vide"><span aria-hidden="true" class="flex size-14 items-center justify-center rounded-2xl bg-canvas text-slate-400"><%- include('../../partials/icon', { name: 'inbox', cls: 'size-7' }) %></span><p class="max-w-sm text-sm">Aucune notification pour l'instant.</p></div>
+<% } else { %>
+  <ul class="flex flex-col gap-2">
+    <% const dt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' });
+       const icons = { STOCK_BAS: 'box', ECART_CAISSE: 'cash', COMMANDE_PRETE: 'receipt' };
+       notifications.forEach((n) => { %>
+      <li><a href="/notifications/<%= n.id %>" class="card flex items-start gap-3 p-4 transition-shadow hover:shadow-raised <%= n.luLe ? '' : 'border-brand/40 bg-brand-50/40' %>">
+        <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full <%= n.luLe ? 'bg-canvas text-muted' : 'bg-brand text-white' %>"><%- include('../../partials/icon', { name: icons[n.type] || 'bell', cls: 'size-5' }) %></span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold text-ink"><%= n.titre %><% if (!n.luLe) { %> <span class="sr-only">(non lue)</span><% } %></span>
+          <% if (n.corps) { %><span class="block text-sm text-muted"><%= n.corps %></span><% } %>
+          <span class="block text-xs text-muted"><%= dt.format(new Date(n.createdAt)) %></span>
+        </span>
+      </a></li>
+    <% }) %>
+  </ul>
+  <%- include('../../partials/pagination', { pagination, params: {}, libelle: 'notifications' }) %>
+<% } %>

@@ -1,0 +1,7 @@
+node_modules/
+public/css/
+coverage/
+docker-data/
+package-lock.json
+*.ejs
+*.pdf

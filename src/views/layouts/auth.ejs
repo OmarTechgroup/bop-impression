@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="min-h-screen bg-navy">
+  <div class="flex min-h-screen">
+    <aside aria-hidden="true" class="relative hidden flex-1 overflow-hidden lg:block">
+      <div aria-hidden="true" class="pointer-events-none absolute -right-24 -bottom-24 size-[28rem] rounded-full bg-accent/20 blur-3xl"></div>
+      <div aria-hidden="true" class="pointer-events-none absolute -top-32 left-1/4 size-[26rem] rounded-full bg-brand/60 blur-3xl"></div>
+      <div class="relative flex h-full flex-col justify-end p-14 text-white">
+        <img src="/img/logo-bop-large.png" alt="" class="mb-8 w-40">
+        <p class="font-display text-4xl leading-tight font-extrabold">Bop Impression</p>
+        <p class="mt-3 max-w-md text-blue-200">Suivez les encaissements de chaque caisse, les commandes et leurs acomptes, depuis le comptoir ou le bureau.</p>
+        <ul class="mt-8 grid max-w-lg grid-cols-2 gap-3 text-sm text-blue-100">
+          <% ['Caisse et clôture en direct', 'Factures partagées sur WhatsApp', 'Stock par dépôt', 'Rapports et comptabilité'].forEach((t) => { %>
+            <li class="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2.5 backdrop-blur-sm"><span class="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-navy"><%- include('../partials/icon', { name: 'check', cls: 'size-3.5' }) %></span><%= t %></li>
+          <% }) %>
+        </ul>
+      </div>
+    </aside>
+    <main class="flex w-full items-center justify-center bg-canvas px-4 py-10 lg:max-w-xl">
+      <div class="w-full max-w-sm sm:rounded-3xl sm:bg-white sm:p-8 sm:shadow-raised">
+        <div class="mb-8 flex items-center gap-3 lg:hidden">
+          <img src="/img/logo-bop.png" alt="" class="h-14 w-12 object-contain">
+          <span class="font-display text-xl font-extrabold tracking-wide text-brand uppercase"><%= appName %></span>
+        </div>
+        <%- body %>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

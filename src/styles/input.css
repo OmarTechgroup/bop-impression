@@ -1,0 +1,203 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../../public/js';
+
+/* Charte BOP Impression (tirée du logo) */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy: #0b1f44;
+  --color-navy-2: #132b57;
+  --color-navy-3: #2a4373;
+  --color-brand: #1f56a6;
+  --color-brand-700: #163f7a;
+  --color-brand-50: #eaf1fb;
+  --color-accent: #f28130;
+  --color-accent-ink: #b4530f;
+  --color-accent-50: #fef0e6;
+  --color-sky: #4fc6f0;
+  --color-sky-ink: #0a6e91;
+  --color-sky-50: #e6f7fd;
+  --color-sunny: #f2e93b;
+
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-line: #e7ecf3;
+  --color-canvas: #f3f6fa;
+  --color-field: #b8c2d1;
+
+  /* Ombres teintées bleu nuit : cartes posées, éléments flottants */
+  --shadow-card: 0 1px 2px rgb(11 31 68 / 0.04), 0 4px 14px rgb(11 31 68 / 0.05);
+  --shadow-raised: 0 2px 4px rgb(11 31 68 / 0.05), 0 12px 32px rgb(11 31 68 / 0.1);
+  --color-success: #0f7b4f;
+  --color-success-50: #e3f5ec;
+  --color-danger: #b42318;
+  --color-danger-50: #fdecea;
+  --color-warn-ink: #92400e;
+  --color-warn-50: #fef3c7;
+}
+
+
+/* Récapitulatif de session (écran) — le ticket imprimé a sa propre feuille print.css */
+@layer components {
+  .recap h3 {
+    @apply mt-6 mb-2 border-b border-line pb-1 text-sm font-bold tracking-wide text-muted uppercase first:mt-0;
+  }
+  .recap .recap-grid {
+    @apply grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 text-sm;
+  }
+  .recap .recap-grid dd {
+    @apply text-right font-semibold whitespace-nowrap;
+  }
+  .recap .recap-note {
+    @apply mt-2 rounded-xl bg-warn-50 px-3 py-2 text-sm text-warn-ink;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* Champs : bordure lisible, anneau de marque au focus (accessibilité) */
+  input:not([type='checkbox'], [type='radio'], [type='hidden']),
+  select,
+  textarea {
+    border-color: var(--color-field);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  input:not([type='checkbox'], [type='radio']):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px rgb(31 86 166 / 0.18);
+  }
+  input[aria-invalid='true'],
+  textarea[aria-invalid='true'] {
+    border-color: var(--color-danger);
+  }
+  ::placeholder {
+    color: #687589;
+  }
+  /* Une colonne de grille ne doit jamais élargir la page (textes longs, listes déroulantes) */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Tableaux : en-tête discret, lignes séparées très légèrement, survol */
+  table thead th {
+    font-weight: 600;
+  }
+  table tbody tr {
+    transition: background-color 0.12s;
+  }
+  table tbody tr:hover {
+    background-color: rgb(243 246 250 / 0.7);
+  }
+  /* Repliables (filtres) : chevron au lieu du triangle système */
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.repliable > summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  details.repliable > summary::after {
+    content: '';
+    margin-left: auto;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+    transition: transform 0.15s;
+    opacity: 0.6;
+  }
+  details.repliable[open] > summary::after {
+    transform: rotate(225deg) translateY(-2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Composants réutilisables */
+@utility card {
+  @apply rounded-2xl bg-white p-6 shadow-card;
+}
+/* Animations (déclenchées par public/js/anime.js, coupées si « moins d'animations ») */
+@keyframes apparition {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@utility apparition {
+  animation: apparition 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Infobulle des graphiques */
+@utility infobulle {
+  @apply pointer-events-none absolute z-50 flex min-w-40 flex-col gap-0.5 rounded-xl bg-navy px-3 py-2 text-xs text-blue-100 shadow-raised;
+  & strong {
+    @apply mb-0.5 text-sm text-white;
+  }
+}
+/* État vide : icône, message centré */
+@utility vide {
+  @apply flex flex-col items-center gap-3 rounded-2xl bg-white px-6 py-12 text-center text-muted shadow-card;
+}
+/* Tuile à l'intérieur d'une carte : fond doux, sans bordure */
+@utility tile {
+  @apply rounded-xl bg-canvas p-4;
+}
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors;
+}
+@utility btn-primary {
+  @apply btn bg-brand text-white shadow-sm shadow-brand/20 hover:bg-brand-700;
+}
+@utility btn-accent {
+  @apply btn bg-accent text-navy hover:brightness-95;
+}
+@utility btn-ghost {
+  @apply btn bg-white text-ink shadow-card ring-1 ring-line ring-inset hover:bg-canvas hover:ring-slate-300;
+}
+@utility btn-danger {
+  @apply btn bg-danger-50 text-danger hover:bg-red-100;
+}
+@utility nav-link {
+  @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-white;
+}
+@utility nav-link-active {
+  @apply bg-brand font-semibold text-white hover:bg-brand;
+}
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
+}

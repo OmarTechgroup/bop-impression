@@ -1,0 +1,69 @@
+<% const v = values || {}; const source = v.source || (session ? 'CAISSE' : 'HORS_CAISSE'); %>
+<header class="mb-6">
+  <a href="/depenses" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Dépenses</a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Nouvelle dépense</h1>
+</header>
+<%- include('../../partials/flash') %>
+<% if (errors._form) { %><p role="alert" class="mb-4 rounded-xl bg-danger-50 px-4 py-3 text-sm font-semibold text-danger"><%= errors._form %></p><% } %>
+
+<form method="post" action="/depenses" enctype="multipart/form-data" class="grid max-w-3xl gap-6" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <section class="card flex flex-col gap-4">
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1 text-sm font-semibold">Payée</legend>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold has-checked:border-brand has-checked:bg-brand-50 <%= session ? '' : 'opacity-60' %>">
+          <input type="radio" name="source" value="CAISSE" class="accent-brand" <%= source === 'CAISSE' ? 'checked' : '' %> <%= session ? '' : 'disabled' %>>
+          Depuis ma caisse<% if (session) { %><span class="text-xs font-normal text-muted">(<%= session.caisse.libelle %>)</span><% } %>
+        </label>
+        <label class="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold has-checked:border-brand has-checked:bg-brand-50">
+          <input type="radio" name="source" value="HORS_CAISSE" class="accent-brand" <%= source === 'HORS_CAISSE' ? 'checked' : '' %>>
+          Hors caisse <span class="text-xs font-normal text-muted">(banque, mobile money…)</span>
+        </label>
+      </div>
+      <% if (errors.source) { %><p class="text-sm font-medium text-danger"><%= errors.source %></p><% } %>
+      <% if (!session) { %><p class="text-xs text-muted">Aucune caisse ouverte : la dépense sera enregistrée hors caisse.</p><% } %>
+    </fieldset>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="f-categorieId" class="text-sm font-semibold">Catégorie <span class="text-danger" aria-hidden="true">*</span></label>
+      <select id="f-categorieId" name="categorieId" required class="h-11 rounded-xl border bg-white px-3 <%= errors.categorieId ? 'border-danger' : 'border-slate-300' %>">
+        <option value="">— Choisir —</option>
+        <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= String(v.categorieId) === String(c.id) ? 'selected' : '' %>><%= c.nom %></option><% }) %>
+      </select>
+      <% if (errors.categorieId) { %><p class="text-sm font-medium text-danger"><%= errors.categorieId %></p><% } %>
+    </div>
+    <%- include('../../partials/field', { name: 'libelle', label: 'Libellé', required: true, value: v.libelle, error: errors.libelle, placeholder: 'Ex. : 5 rames de papier A4' }) %>
+    <div class="grid gap-4 sm:grid-cols-3">
+      <%- include('../../partials/field', { name: 'montant', label: 'Montant (F)', required: true, inputmode: 'numeric', value: v.montant, error: errors.montant }) %>
+      <div class="flex flex-col gap-1.5">
+        <label for="f-modePaiementId" class="text-sm font-semibold">Mode</label>
+        <select id="f-modePaiementId" name="modePaiementId" class="h-11 rounded-xl border bg-white px-3 <%= errors.modePaiementId ? 'border-danger' : 'border-slate-300' %>">
+          <% modes.forEach((m) => { %><option value="<%= m.id %>" <%= String(v.modePaiementId) === String(m.id) ? 'selected' : '' %>><%= m.libelle %></option><% }) %>
+        </select>
+        <% if (errors.modePaiementId) { %><p class="text-sm font-medium text-danger"><%= errors.modePaiementId %></p><% } %>
+      </div>
+      <%- include('../../partials/field', { name: 'dateDepense', label: 'Date', type: 'date', value: v.dateDepense, error: errors.dateDepense }) %>
+    </div>
+    <%- include('../../partials/field', { name: 'fournisseur', label: 'Fournisseur (facultatif)', value: v.fournisseur }) %>
+    <% if (sites.length) { %>
+      <div class="flex flex-col gap-1.5">
+        <label for="f-siteId" class="text-sm font-semibold">Site (dépense hors caisse)</label>
+        <select id="f-siteId" name="siteId" class="h-11 rounded-xl border bg-white px-3 <%= errors.siteId ? 'border-danger' : 'border-slate-300' %>">
+          <% sites.forEach((s) => { %><option value="<%= s.id %>" <%= String(v.siteId) === String(s.id) ? 'selected' : '' %>><%= s.nom %></option><% }) %>
+        </select>
+        <% if (errors.siteId) { %><p class="text-sm font-medium text-danger"><%= errors.siteId %></p><% } %>
+      </div>
+    <% } %>
+    <div class="flex flex-col gap-1.5">
+      <label for="f-justificatif" class="text-sm font-semibold">Justificatif (photo du reçu ou PDF, 5 Mo max)</label>
+      <input id="f-justificatif" name="justificatif" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"
+        class="rounded-xl border bg-white p-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand <%= errors.justificatif ? 'border-danger' : 'border-slate-300' %>">
+      <% if (errors.justificatif) { %><p class="text-sm font-medium text-danger"><%= errors.justificatif %></p><% } else if (Object.keys(errors).length) { %><p class="text-xs text-muted">Pensez à joindre à nouveau le fichier.</p><% } %>
+    </div>
+  </section>
+  <div class="flex gap-3">
+    <button type="submit" class="btn-primary h-12 px-6 text-base">Enregistrer la dépense</button>
+    <a href="/depenses" class="btn-ghost h-12">Annuler</a>
+  </div>
+</form>

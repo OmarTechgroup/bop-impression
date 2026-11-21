@@ -1,0 +1,37 @@
+<%#
+  Les 5 dernières commandes de l'utilisateur, avec leur état et l'encaissement direct.
+  Paramètres : dernieres, statutLabels, statutPaiementLabels
+%>
+<section class="flex flex-col gap-1 rounded-[18px] bg-white px-4 py-3.5 shadow-card" aria-labelledby="h-dernieres">
+  <div class="mb-1 flex items-center justify-between gap-2">
+    <h2 id="h-dernieres" class="text-[15px] font-bold">Mes dernières commandes</h2>
+    <a href="/commandes/nouvelle" class="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold"><%- include('icon', { name: 'plus', cls: 'size-4' }) %>Nouvelle</a>
+  </div>
+  <% if (!dernieres.length) { %>
+    <p class="py-3 text-sm text-muted">Aucune commande pour le moment. Touchez <strong>+</strong> pour en créer une.</p>
+  <% } %>
+  <ul class="flex flex-col divide-y divide-line">
+    <% const jour = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dakar' });
+       dernieres.forEach((c) => { const reste = c.resteAPayer(); const l = c.lignes[0]; const encaissable = reste > 0 && c.statut !== 'ANNULEE'; %>
+      <li class="flex items-center gap-3 py-3">
+        <a href="/commandes/<%= c.id %>" class="flex min-w-0 flex-1 flex-col gap-1 text-ink no-underline">
+          <span class="flex flex-wrap items-center gap-1.5">
+            <span class="text-sm font-bold"><%= c.numero.replace(/^CMD-/, '') %></span>
+            <%- include('statut-badge', { statut: c.statut, labels: statutLabels }) %>
+            <% if (c.statut !== 'ANNULEE' || c.montantPaye > 0) { %><%- include('paiement-badge', { commande: c, labels: statutPaiementLabels }) %><% } %>
+          </span>
+          <span class="truncate text-xs text-muted"><%= c.clientNom %><%= l ? ` · ${l.designation}${c.lignes.length > 1 ? ` +${c.lignes.length - 1}` : ''}` : '' %> · <%= jour.format(new Date(c.createdAt)) %></span>
+        </a>
+        <div class="flex shrink-0 flex-col items-end gap-1">
+          <strong class="text-sm"><%= formatAmount(c.total) %></strong>
+          <% if (encaissable) { %>
+            <a href="/commandes/<%= c.id %>/paiement" class="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand px-2.5 text-xs font-bold text-white no-underline hover:bg-brand-700" aria-label="Encaisser le reste de <%= c.numero %> : <%= formatAmount(reste) %> F">
+              <%- include('icon', { name: 'cash', cls: 'size-3.5' }) %>Encaisser <%= formatAmount(reste) %>
+            </a>
+          <% } %>
+        </div>
+      </li>
+    <% }) %>
+  </ul>
+  <a href="/commandes" class="btn-ghost mt-1 h-12 w-full"><%- include('icon', { name: 'receipt', cls: 'size-4' }) %>Voir toutes mes commandes</a>
+</section>

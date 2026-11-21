@@ -1,0 +1,27 @@
+<div data-row class="grid gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] sm:items-end <%= retired ? 'border-dashed border-slate-300 opacity-60' : 'border-line' %>">
+  <% if (r.id) { %><input type="hidden" name="variantes[<%= i %>][id]" value="<%= r.id %>"><% } %>
+  <div class="flex flex-col gap-1">
+    <label for="v-<%= i %>-libelle" class="text-xs font-semibold text-muted">Variante</label>
+    <input id="v-<%= i %>-libelle" name="variantes[<%= i %>][libelle]" value="<%= r.libelle || '' %>" placeholder="GM, A5, Standard…" class="h-11 rounded-lg border border-slate-300 px-3">
+  </div>
+  <div class="flex flex-col gap-1">
+    <label for="v-<%= i %>-pc" class="text-xs font-semibold text-muted">Prix client</label>
+    <input id="v-<%= i %>-pc" name="variantes[<%= i %>][prixClient]" value="<%= amt(r.prixClient) %>" inputmode="numeric" class="h-11 rounded-lg border px-3 <%= err(`variantes.${i}.prixClient`) ? 'border-danger' : 'border-slate-300' %>">
+    <% if (err(`variantes.${i}.prixClient`)) { %><span class="text-xs font-medium text-danger"><%= err(`variantes.${i}.prixClient`) %></span><% } %>
+  </div>
+  <div class="flex flex-col gap-1">
+    <label for="v-<%= i %>-pr" class="text-xs font-semibold text-muted">Prix revendeur</label>
+    <input id="v-<%= i %>-pr" name="variantes[<%= i %>][prixRevendeur]" value="<%= amt(r.prixRevendeur) %>" inputmode="numeric" placeholder="=" class="h-11 rounded-lg border border-slate-300 px-3">
+  </div>
+  <div class="flex flex-col gap-1">
+    <label for="v-<%= i %>-cr" class="text-xs font-semibold text-muted">Coût de revient</label>
+    <input id="v-<%= i %>-cr" name="variantes[<%= i %>][coutRevient]" value="<%= amt(r.coutRevient) %>" inputmode="numeric" placeholder="Facultatif" class="h-11 rounded-lg border border-slate-300 px-3">
+  </div>
+  <div class="flex flex-col gap-1">
+    <label for="v-<%= i %>-ref" class="text-xs font-semibold text-muted">Référence</label>
+    <input id="v-<%= i %>-ref" name="variantes[<%= i %>][reference]" value="<%= r.reference || '' %>" placeholder="Auto" class="h-11 rounded-lg border border-slate-300 px-3 font-mono text-sm uppercase">
+  </div>
+  <label class="flex min-h-11 items-center gap-2 text-xs font-semibold text-muted" title="Une variante retirée reste dans l'historique des ventes">
+    <input type="checkbox" name="variantes[<%= i %>][retirer]" <%= retired ? 'checked' : '' %> class="size-4 accent-danger"> Retirer
+  </label>
+</div>

@@ -1,0 +1,31 @@
+<header class="mb-6">
+  <a href="<%= item ? '/clients/' + item.id : '/clients' %>" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %><%= item ? item.nom : 'Clients' %></a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight"><%= item ? 'Modifier le client' : 'Nouveau client' %></h1>
+</header>
+
+<form method="post" action="<%= item ? '/clients/' + item.id : '/clients' %>" class="card flex max-w-2xl flex-col gap-4" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (values.retour) { %><input type="hidden" name="retour" value="<%= values.retour %>"><% } %>
+  <%- include('../../partials/field', { name: 'nom', label: 'Nom ou raison sociale', value: values.nom, required: true, error: errors.nom, autofocus: !item }) %>
+  <fieldset>
+    <legend class="mb-2 text-sm font-semibold">Type de client</legend>
+    <div class="grid grid-cols-2 gap-2">
+      <% [['PARTICULIER', 'Particulier', 'Prix client'], ['REVENDEUR', 'Revendeur', 'Prix revendeur appliqué']].forEach(([v, l, h]) => { const on = (values.type || 'PARTICULIER') === v; %>
+        <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-brand has-checked:bg-brand-50 <%= on ? 'border-brand bg-brand-50' : 'border-line' %>">
+          <input type="radio" name="type" value="<%= v %>" <%= on ? 'checked' : '' %> class="mt-1 accent-brand">
+          <span><span class="block font-semibold"><%= l %></span><span class="block text-xs text-muted"><%= h %></span></span>
+        </label>
+      <% }) %>
+    </div>
+  </fieldset>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <%- include('../../partials/field', { name: 'telephone', label: 'Téléphone', type: 'tel', inputmode: 'tel', value: values.telephone, error: errors.telephone, placeholder: '77 000 00 00' }) %>
+    <%- include('../../partials/field', { name: 'email', label: 'E-mail', type: 'email', value: values.email, error: errors.email }) %>
+  </div>
+  <%- include('../../partials/field', { name: 'adresse', label: 'Adresse', value: values.adresse, error: errors.adresse }) %>
+  <%- include('../../partials/field', { name: 'notes', label: 'Notes', type: 'textarea', value: values.notes, error: errors.notes }) %>
+  <div class="flex flex-wrap gap-3">
+    <button type="submit" class="btn-primary">Enregistrer</button>
+    <a href="<%= item ? '/clients/' + item.id : '/clients' %>" class="btn-ghost">Annuler</a>
+  </div>
+</form>

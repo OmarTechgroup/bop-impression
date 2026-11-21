@@ -1,0 +1,107 @@
+<%
+  const t = r.totaux;
+  const jourLong = (s) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${s}T00:00:00Z`));
+  const aVerser = r.especesEnCaisse;
+  const lienVersement = '/caisse/mouvement?' + new URLSearchParams({ type: 'RETRAIT', motif: `Versement de la semaine du ${jourCourt(r.lundi)}`, ...(aVerser > 0 ? { montant: String(aVerser) } : {}) }).toString();
+%>
+<header class="mb-5 hidden flex-wrap items-end justify-between gap-4 lg:flex">
+  <div>
+    <a href="/caisse" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Ma caisse</a>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">Rapport de la semaine</h1>
+    <p class="text-sm text-muted"><%= user.name %><%= r.caisses.length ? ' · ' + r.caisses.join(', ') : '' %></p>
+  </div>
+  <button type="button" data-print class="btn-ghost print:hidden"><%- include('../../partials/icon', { name: 'file', cls: 'size-4' }) %>Imprimer</button>
+</header>
+
+<nav aria-label="Semaine" class="mb-5 flex items-center justify-between gap-2 rounded-2xl bg-white p-2 shadow-card print:hidden">
+  <a href="?date=<%= r.precedent %>" class="flex size-11 items-center justify-center rounded-xl text-ink hover:bg-canvas" aria-label="Semaine précédente"><%- include('../../partials/icon', { name: 'back' }) %></a>
+  <p class="text-center text-sm font-bold">Semaine du <%= jourCourt(r.lundi) %> au <%= jourCourt(r.dimanche) %><% if (r.estSemaineCourante) { %><span class="block text-xs font-semibold text-brand">semaine en cours</span><% } %></p>
+  <% if (!r.estSemaineCourante) { %><a href="?date=<%= r.suivant %>" class="flex size-11 items-center justify-center rounded-xl text-ink hover:bg-canvas" aria-label="Semaine suivante"><%- include('../../partials/icon', { name: 'next' }) %></a><% } else { %><span class="size-11" aria-hidden="true"></span><% } %>
+</nav>
+
+<%- include('../../partials/flash') %>
+
+<%- include('../../partials/kpis', { kpis: [
+  { label: 'Recettes', unit: 'F', value: formatAmount(t.recettes), note: `dont espèces ${formatAmount(t.recettesEspeces)} F`, icon: 'cash', tone: 'success' },
+  { label: 'Dépenses', unit: 'F', value: formatAmount(t.depenses), note: 'payées depuis la caisse', icon: 'money', tone: t.depenses ? 'danger' : 'muted' },
+  { label: 'Déjà versé', unit: 'F', value: formatAmount(t.versements), note: 'cette semaine', icon: 'down', tone: 'sky' },
+  { label: 'Commandes', value: String(r.commandes.nombre), note: r.commandes.reste ? `reste à encaisser ${formatAmount(r.commandes.reste)} F` : `${r.commandes.livrees} livrée(s)`, icon: 'receipt', tone: 'brand' },
+] }) %>
+
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
+  <div class="flex flex-col gap-4">
+    <section class="relative overflow-hidden rounded-2xl bg-navy p-5 text-white" aria-labelledby="h-verser">
+      <div aria-hidden="true" class="pointer-events-none absolute -top-20 -right-12 size-52 rounded-full bg-brand/50 blur-3xl"></div>
+      <h2 id="h-verser" class="relative text-sm text-blue-200">Espèces à verser</h2>
+      <% if (aVerser === null) { %>
+        <p class="relative mt-1 font-display text-2xl font-extrabold">Caisse fermée</p>
+        <p class="relative mt-1 text-sm text-blue-200">Ouvrez votre caisse pour voir les espèces à verser et enregistrer le versement.</p>
+      <% } else { %>
+        <p class="relative mt-1 font-display text-4xl font-extrabold whitespace-nowrap"><%= formatAmount(aVerser) %> <span class="text-base font-bold text-blue-200">FCFA</span></p>
+        <p class="relative mt-1 text-sm text-blue-200">Espèces actuellement dans votre caisse (fond compris). Comptez-les, versez-les, puis enregistrez le versement.</p>
+        <div class="relative mt-4 flex flex-wrap gap-2 print:hidden">
+          <a href="<%= lienVersement %>" class="btn-accent h-12 px-5 text-base"><%- include('../../partials/icon', { name: 'check', cls: 'size-5' }) %>Enregistrer le versement</a>
+          <a href="/caisse/cloture" class="btn h-12 bg-white/10 px-4 text-white hover:bg-white/15">Clôturer la caisse</a>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl bg-white shadow-card" aria-labelledby="h-jours">
+      <h2 id="h-jours" class="px-5 pt-4 pb-2 text-[15px] font-bold">Jour par jour</h2>
+      <!-- Téléphone : une ligne par jour -->
+      <ul class="flex flex-col divide-y divide-line sm:hidden">
+        <% r.jours.forEach((j) => { const vide = !j.recettes && !j.depenses && !j.versements; %>
+          <li class="flex items-center gap-3 px-5 py-3 text-sm <%= vide ? 'text-slate-400' : '' %>">
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold capitalize"><%= jourLong(j.jour) %></p>
+              <% if (!vide) { %><p class="text-xs text-muted"><%= j.operations %> opération(s)<%= j.depenses ? ` · dépenses ${formatAmount(j.depenses)}` : '' %><%= j.versements ? ` · versé ${formatAmount(j.versements)}` : '' %></p><% } %>
+            </div>
+            <strong class="shrink-0 <%= j.recettes ? 'text-success' : '' %>"><%= j.recettes ? formatAmount(j.recettes) : '—' %></strong>
+          </li>
+        <% }) %>
+        <li class="flex justify-between bg-canvas px-5 py-3 text-sm font-bold"><span>Total recettes</span><span class="text-success"><%= formatFCFA(t.recettes) %></span></li>
+      </ul>
+      <div class="hidden overflow-x-auto sm:block">
+        <table class="w-full min-w-[480px] text-sm">
+          <thead><tr class="bg-canvas text-left text-xs text-muted"><th class="px-5 py-2.5">Jour</th><th class="px-3 py-2.5 text-right">Opérations</th><th class="px-3 py-2.5 text-right">Recettes</th><th class="px-3 py-2.5 text-right">Dépenses</th><th class="px-5 py-2.5 text-right">Versé</th></tr></thead>
+          <tbody>
+            <% r.jours.forEach((j) => { const vide = !j.recettes && !j.depenses && !j.versements; %>
+              <tr class="border-b border-line last:border-0 <%= vide ? 'text-slate-400' : '' %>">
+                <td class="px-5 py-2.5 font-semibold capitalize <%= vide ? 'font-normal' : '' %>"><%= jourLong(j.jour) %></td>
+                <td class="px-3 py-2.5 text-right"><%= j.operations || '—' %></td>
+                <td class="px-3 py-2.5 text-right font-semibold <%= j.recettes ? 'text-success' : '' %>"><%= j.recettes ? formatAmount(j.recettes) : '—' %></td>
+                <td class="px-3 py-2.5 text-right <%= j.depenses ? 'text-danger' : '' %>"><%= j.depenses ? formatAmount(j.depenses) : '—' %></td>
+                <td class="px-5 py-2.5 text-right"><%= j.versements ? formatAmount(j.versements) : '—' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+          <tfoot><tr class="bg-canvas font-bold"><td class="px-5 py-3">Total</td><td></td><td class="px-3 py-3 text-right text-success"><%= formatAmount(t.recettes) %></td><td class="px-3 py-3 text-right text-danger"><%= formatAmount(t.depenses) %></td><td class="px-5 py-3 text-right"><%= formatAmount(t.versements) %></td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="flex flex-col gap-4">
+    <section class="card flex flex-col gap-3" aria-labelledby="h-modes">
+      <h2 id="h-modes" class="text-[15px] font-bold">Recettes par mode</h2>
+      <% if (!r.parMode.length) { %><p class="text-sm text-muted">Aucun encaissement cette semaine.</p><% } %>
+      <% r.parMode.forEach((m) => { const pct = t.recettes ? Math.round((m.montant / t.recettes) * 100) : 0; %>
+        <div class="text-sm">
+          <div class="flex justify-between gap-2"><span class="font-semibold"><%= m.libelle %> <span class="font-normal text-muted">(<%= m.nombre %>)</span></span><strong><%= formatAmount(m.montant) %></strong></div>
+          <div class="mt-1 h-2 rounded-full bg-canvas" aria-hidden="true"><div class="h-2 rounded-full bg-brand" style="width: <%= pct %>%"></div></div>
+        </div>
+      <% }) %>
+    </section>
+    <section class="card flex flex-col gap-2 text-sm" aria-labelledby="h-bilan">
+      <h2 id="h-bilan" class="mb-1 text-[15px] font-bold">Bilan de la semaine</h2>
+      <div class="flex justify-between"><span class="text-muted">Recettes</span><strong><%= formatFCFA(t.recettes) %></strong></div>
+      <div class="flex justify-between"><span class="text-muted">− Dépenses</span><strong><%= formatFCFA(t.depenses) %></strong></div>
+      <div class="flex justify-between rounded-xl bg-canvas px-3 py-2"><span class="font-semibold">Net de la semaine</span><strong class="<%= t.net >= 0 ? 'text-success' : 'text-danger' %>"><%= formatFCFA(t.net) %></strong></div>
+      <% if (t.apports) { %><div class="flex justify-between"><span class="text-muted">Apports en caisse</span><span><%= formatFCFA(t.apports) %></span></div><% } %>
+      <div class="flex justify-between"><span class="text-muted">Versé</span><span><%= formatFCFA(t.versements) %></span></div>
+      <p class="mt-1 text-xs text-muted">Les paiements Wave, Orange Money… ne passent pas par les espèces : ils sont versés directement sur les comptes.</p>
+    </section>
+    <button type="button" data-print class="btn-ghost h-12 lg:hidden print:hidden"><%- include('../../partials/icon', { name: 'file', cls: 'size-4' }) %>Imprimer le rapport</button>
+  </aside>
+</div>
+<script src="/js/print.js?v=<%= assetV %>" defer></script>

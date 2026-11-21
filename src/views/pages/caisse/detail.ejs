@@ -1,0 +1,43 @@
+<%
+  const statut = { OUVERTE: ['Ouverte', 'bg-success-50 text-success'], CLOTUREE: ['À valider', 'bg-warn-50 text-warn-ink'], VALIDEE: ['Validée', 'bg-brand-50 text-brand'] }[session.statut];
+%>
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <a href="<%= can('sessions.view') ? '/admin/sessions' : '/caisse' %>" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %><%= can('sessions.view') ? 'Sessions de caisse' : 'Ma caisse' %></a>
+    <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Session #<%= session.id %> · <%= session.caisse.libelle %></h1>
+    <span class="badge mt-2 <%= statut[1] %>"><%= statut[0] %></span>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="/caisse/sessions/<%= session.id %>/ticket" class="btn-ghost" target="_blank" rel="noopener">Ticket 80 mm</a>
+    <a href="/caisse/sessions/<%= session.id %>/ticket?format=a4" class="btn-ghost" target="_blank" rel="noopener">Version A4</a>
+  </div>
+</header>
+<%- include('../../partials/flash') %>
+
+<% if (session.statut !== 'OUVERTE') { const ecart = session.ecart; %>
+  <section class="mb-6 grid gap-3 sm:grid-cols-3">
+    <div class="card"><p class="text-sm text-muted">Théorique</p><p class="font-display text-2xl font-extrabold"><%= formatAmount(session.theoriqueEspeces) %></p></div>
+    <div class="card"><p class="text-sm text-muted">Compté</p><p class="font-display text-2xl font-extrabold"><%= formatAmount(session.reelEspeces) %></p></div>
+    <div class="card <%= ecart === 0 ? 'bg-success-50' : Math.abs(ecart) > session.caisse.seuilEcart ? 'bg-danger-50' : 'bg-warn-50' %>">
+      <p class="text-sm text-muted">Écart</p>
+      <p class="font-display text-2xl font-extrabold <%= ecart === 0 ? 'text-success' : Math.abs(ecart) > session.caisse.seuilEcart ? 'text-danger' : 'text-warn-ink' %>"><%= ecart > 0 ? '+' : '' %><%= formatAmount(ecart) %></p>
+    </div>
+  </section>
+<% } %>
+
+<% if (canValidate) { %>
+  <form method="post" action="/caisse/sessions/<%= session.id %>/valider" class="card mb-6 flex flex-wrap items-center gap-4 border-amber-300 bg-warn-50">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="flex-1">
+      <p class="font-semibold text-warn-ink">Clôture en attente de validation</p>
+      <p class="text-sm text-warn-ink">Justification : <%= session.justification %></p>
+    </div>
+    <button type="submit" class="btn bg-navy text-white hover:bg-navy-2">Valider la clôture</button>
+  </form>
+<% } else if (session.statut === 'VALIDEE' && session.validePar) { %>
+  <p class="mb-6 text-sm text-muted">Validée par <%= session.validePar.prenom %> <%= session.validePar.nom %>.</p>
+<% } %>
+
+<section class="card recap">
+  <%- include('../../partials/session-recap', { session, calc, typeLabels, coupures }) %>
+</section>

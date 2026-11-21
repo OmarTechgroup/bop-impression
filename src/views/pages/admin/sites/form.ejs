@@ -1,0 +1,70 @@
+<%- include('../../../partials/admin-header', { title: item ? item.nom : 'Nouveau site' }) %>
+
+<div class="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+  <form method="post" action="<%= item ? '/admin/sites/' + item.id : '/admin/sites' %>" class="card flex flex-col gap-5" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h2 class="text-lg font-bold">Identité du site</h2>
+    <div class="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)]">
+      <%- include('../../../partials/field', { name: 'code', label: 'Code', value: values.code, required: true, error: errors.code, hint: 'Ex. SP — utilisé dans FAC-SP-…' }) %>
+      <%- include('../../../partials/field', { name: 'nom', label: 'Nom', value: values.nom, required: true, error: errors.nom }) %>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <%- include('../../../partials/field', { name: 'adresse', label: 'Adresse', value: values.adresse, error: errors.adresse, cls: 'sm:col-span-2' }) %>
+      <%- include('../../../partials/field', { name: 'telephone', label: 'Téléphone', type: 'tel', value: values.telephone, error: errors.telephone }) %>
+      <%- include('../../../partials/field', { name: 'email', label: 'E-mail', type: 'email', value: values.email, error: errors.email }) %>
+    </div>
+
+    <h2 class="border-t border-line pt-5 text-lg font-bold">Mentions sur les factures</h2>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <%- include('../../../partials/field', { name: 'ninea', label: 'NINEA', value: values.ninea, error: errors.ninea }) %>
+      <%- include('../../../partials/field', { name: 'rccm', label: 'RCCM', value: values.rccm, error: errors.rccm }) %>
+      <%- include('../../../partials/field', { name: 'piedFacture', label: 'Pied de facture (conditions, coordonnées bancaires…)', type: 'textarea', value: values.piedFacture, error: errors.piedFacture, cls: 'sm:col-span-2' }) %>
+    </div>
+    <div class="grid items-end gap-4 sm:grid-cols-2">
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line px-3">
+        <input type="checkbox" name="tvaActive" <%= values.tvaActive === true || values.tvaActive === 'on' ? 'checked' : '' %> class="size-5 accent-brand">
+        <span class="text-sm font-semibold">Appliquer la TVA</span>
+      </label>
+      <%- include('../../../partials/field', { name: 'tvaTaux', label: 'Taux de TVA (%)', inputmode: 'decimal', value: values.tvaTaux === undefined ? 18 : Number(values.tvaTaux), error: errors.tvaTaux }) %>
+    </div>
+
+    <div class="flex flex-wrap gap-3 border-t border-line pt-5">
+      <button type="submit" class="btn-primary"><%= item ? 'Enregistrer' : 'Créer le site' %></button>
+      <a href="/admin/sites" class="btn-ghost">Retour</a>
+    </div>
+    <% if (!item) { %><p class="text-sm text-muted">Un dépôt principal est créé automatiquement avec le site.</p><% } %>
+  </form>
+
+  <% if (item) { %>
+    <section class="card flex flex-col gap-4 self-start">
+      <h2 class="text-lg font-bold">Dépôts</h2>
+      <ul class="flex flex-col divide-y divide-slate-100">
+        <% item.depots.forEach((d) => { %>
+          <li class="flex flex-wrap items-center gap-3 py-3 <%= d.actif ? '' : 'opacity-60' %>">
+            <span class="badge bg-canvas font-mono text-ink"><%= d.code %></span>
+            <span class="flex-1 font-semibold"><%= d.nom %>
+              <% if (d.estPrincipal) { %><span class="badge ml-1 bg-accent-50 text-accent-ink">Principal</span><% } %>
+              <% if (!d.actif) { %><span class="badge ml-1 bg-slate-100 text-slate-600">Inactif</span><% } %>
+            </span>
+            <form method="post" action="/admin/sites/<%= item.id %>/depots/<%= d.id %>" class="flex gap-2">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <% if (!d.estPrincipal) { %><button name="action" value="principal" class="rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-50">Principal</button><% } %>
+              <% if (!(d.estPrincipal && d.actif)) { %><button name="action" value="toggle" class="rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-canvas"><%= d.actif ? 'Désactiver' : 'Réactiver' %></button><% } %>
+            </form>
+          </li>
+        <% }) %>
+      </ul>
+
+      <form method="post" action="/admin/sites/<%= item.id %>/depots" class="flex flex-col gap-3 rounded-xl bg-canvas p-4" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <h3 class="text-sm font-bold">Ajouter un dépôt</h3>
+        <div class="grid gap-3 sm:grid-cols-[110px_minmax(0,1fr)]">
+          <%- include('../../../partials/field', { id: 'd-code', name: 'code', label: 'Code', value: depotValues.code, error: depotErrors.code }) %>
+          <%- include('../../../partials/field', { id: 'd-nom', name: 'nom', label: 'Nom', value: depotValues.nom, error: depotErrors.nom }) %>
+        </div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="estPrincipal" class="size-4 accent-brand"> En faire le dépôt principal</label>
+        <button type="submit" class="btn-ghost self-start">Ajouter</button>
+      </form>
+    </section>
+  <% } %>
+</div>

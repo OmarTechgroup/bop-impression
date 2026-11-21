@@ -1,0 +1,41 @@
+<%#
+  Grille de comptage par coupure.
+  Paramètres : coupures, champ (nom du champ « montant global »), valeurGlobale (pré-remplissage), comptage (détail existant)
+%>
+<div data-comptage class="flex flex-col gap-4">
+  <div role="radiogroup" aria-label="Mode de saisie" class="flex w-full rounded-xl bg-slate-100 p-1 sm:w-auto sm:self-start">
+    <label class="flex-1 cursor-pointer rounded-lg px-4 py-2 text-center text-sm font-semibold text-muted has-checked:bg-white has-checked:text-ink has-checked:shadow-sm">
+      <input type="radio" name="saisie" value="comptage" class="sr-only" checked data-saisie> Par coupure
+    </label>
+    <label class="flex-1 cursor-pointer rounded-lg px-4 py-2 text-center text-sm font-semibold text-muted has-checked:bg-white has-checked:text-ink has-checked:shadow-sm">
+      <input type="radio" name="saisie" value="global" class="sr-only" data-saisie> Montant global
+    </label>
+  </div>
+
+  <div data-panel="comptage" class="grid gap-0.5 sm:grid-cols-2 sm:gap-2">
+    <% coupures.forEach((c) => { const q = (locals.comptage || {})[c.key] || ''; %>
+      <div data-row class="flex items-center gap-2.5 py-1 sm:rounded-xl sm:border sm:border-line sm:bg-white sm:p-2">
+        <span class="flex h-[34px] w-16 shrink-0 flex-col items-center justify-center rounded-lg font-display text-sm font-extrabold leading-none <%= c.type !== 'billet' ? 'bg-slate-100 text-ink' : ({ 10000: 'bg-brand text-white', 5000: 'bg-sky text-navy', 2000: 'bg-accent text-navy', 1000: 'bg-sunny text-navy' })[c.valeur] || 'bg-line text-ink' %>">
+          <%= c.label %><span class="mt-0.5 font-sans text-[9px] font-semibold uppercase opacity-80"><%= c.type %></span>
+        </span>
+        <div class="flex items-center rounded-lg bg-canvas">
+          <button type="button" data-step="-1" class="size-11 text-xl font-semibold text-brand" aria-label="Retirer un <%= c.type %> de <%= c.label %>">−</button>
+          <label class="sr-only" for="c-<%= c.key %>"><%= c.type %> de <%= c.label %> FCFA</label>
+          <input id="c-<%= c.key %>" name="comptage[<%= c.key %>]" value="<%= q %>" inputmode="numeric" pattern="[0-9]*" data-coupure="<%= c.valeur %>"
+            class="h-11 w-14 bg-transparent text-center text-base font-bold" placeholder="0">
+          <button type="button" data-step="1" class="size-11 text-xl font-semibold text-brand" aria-label="Ajouter un <%= c.type %> de <%= c.label %>">+</button>
+        </div>
+        <span data-subtotal class="ml-auto text-sm font-semibold">0</span>
+      </div>
+    <% }) %>
+  </div>
+
+  <div data-panel="global" hidden>
+    <%- include('field', { name: champ, label: 'Montant total en espèces (FCFA)', inputmode: 'numeric', value: locals.valeurGlobale }) %>
+  </div>
+
+  <div class="flex items-center justify-between rounded-2xl bg-navy px-4 py-3 text-white">
+    <span class="text-sm text-blue-200">Total compté</span>
+    <strong class="font-display text-2xl font-extrabold"><span data-total>0</span> F</strong>
+  </div>
+</div>

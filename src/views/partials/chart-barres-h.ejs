@@ -1,0 +1,27 @@
+<%#
+  Classement en barres horizontales. Paramètres :
+    items = [{ label, value, sub? }]   (value = montant brut ; sub = petite note sous le libellé)
+    tone  = classe de fond de la barre (défaut 'bg-brand')
+%>
+<%
+  const rows = items || [];
+  const maxV = Math.max(1, ...rows.map((x) => Math.abs(Number(x.value) || 0)));
+  const tone = locals.tone || 'bg-brand';
+%>
+<ol class="flex flex-col gap-3.5">
+  <% rows.forEach((x, i) => { const w = Math.max(2, (Math.abs(x.value) / maxV) * 100); %>
+    <li class="flex flex-col gap-1.5">
+      <div class="flex items-baseline gap-2 text-sm">
+        <span aria-hidden="true" class="w-5 shrink-0 text-xs font-bold text-muted"><%= i + 1 %></span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-semibold"><%= x.label %></span>
+          <% if (x.sub) { %><span class="block text-xs text-muted"><%= x.sub %></span><% } %>
+        </span>
+        <strong class="shrink-0 tabular-nums <%= x.value < 0 ? 'text-danger' : '' %>"><%= formatAmount(x.value) %></strong>
+      </div>
+      <div class="ml-7 h-2 overflow-hidden rounded-full bg-canvas" aria-hidden="true">
+        <div class="h-full rounded-full <%= x.value < 0 ? 'bg-danger' : tone %>" style="width: <%= w.toFixed(1) %>%"></div>
+      </div>
+    </li>
+  <% }) %>
+</ol>

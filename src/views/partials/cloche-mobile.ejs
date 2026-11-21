@@ -1,0 +1,4 @@
+<a href="/notifications" class="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white" aria-label="Notifications<%= locals.notifNonLues ? ` (${notifNonLues} non lues)` : '' %>">
+  <%- include('icon', { name: 'bell' }) %>
+  <% if (locals.notifNonLues) { %><span aria-hidden="true" class="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-navy"><%= notifNonLues > 99 ? '99+' : notifNonLues %></span><% } %>
+</a>

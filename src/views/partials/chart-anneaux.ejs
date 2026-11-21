@@ -1,0 +1,34 @@
+<%#
+  Grille de cartes à jauge circulaire : une carte par élément, l'anneau montre sa part du total.
+  Paramètres : items = [{ label, value, sub? }] (montants bruts, triés décroissants de préférence)
+%>
+<%
+  const PALETTE = [
+    ['stroke-brand', 'text-brand'],
+    ['stroke-accent', 'text-accent-ink'],
+    ['stroke-sky', 'text-sky-ink'],
+    ['stroke-navy', 'text-navy'],
+    ['stroke-success', 'text-success'],
+  ];
+  const rows = items || [];
+  const total = rows.reduce((s, x) => s + Math.max(0, Number(x.value) || 0), 0);
+%>
+<ul class="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+  <% rows.forEach((x, i) => {
+    const part = total ? (Math.max(0, x.value) / total) * 100 : 0;
+    const [trait, texte] = PALETTE[i % PALETTE.length];
+  %>
+    <li class="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-canvas/60 p-3">
+      <svg viewBox="0 0 42 42" class="size-16 shrink-0" role="img" aria-label="<%= x.label %> : <%= Math.round(part) %> % du total">
+        <circle cx="21" cy="21" r="15.915" fill="none" class="stroke-white" stroke-width="5"/>
+        <% if (part > 0) { %><circle cx="21" cy="21" r="15.915" fill="none" class="<%= trait %>" stroke-width="5" stroke-linecap="round" stroke-dasharray="<%= part.toFixed(1) %> <%= (100 - part).toFixed(1) %>" stroke-dashoffset="25"/><% } %>
+        <text x="21" y="24.5" text-anchor="middle" class="fill-ink text-[9px] font-bold"><%= Math.round(part) %>%</text>
+      </svg>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-xs font-semibold text-muted" title="<%= x.label %>"><%= x.label %></p>
+        <p class="font-display text-base leading-tight font-extrabold break-words tabular-nums <%= x.value < 0 ? 'text-danger' : texte %>"><%= formatAmount(x.value) %> <span class="text-[11px] font-bold text-muted">F</span></p>
+        <% if (x.sub) { %><p class="truncate text-[11px] text-muted"><%= x.sub %></p><% } %>
+      </div>
+    </li>
+  <% }) %>
+</ul>

@@ -1,0 +1,67 @@
+<%- include('../../../partials/admin-header', { title: item ? item.fullName() : 'Nouvel utilisateur' }) %>
+
+<div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  <form method="post" action="<%= item ? '/admin/utilisateurs/' + item.id : '/admin/utilisateurs' %>" class="card flex flex-col gap-5" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <%- include('../../../partials/field', { name: 'prenom', label: 'Prénom', value: values.prenom, required: true, autocomplete: 'off', error: errors.prenom }) %>
+      <%- include('../../../partials/field', { name: 'nom', label: 'Nom', value: values.nom, required: true, autocomplete: 'off', error: errors.nom }) %>
+      <%- include('../../../partials/field', { name: 'email', label: 'E-mail', type: 'email', value: values.email, autocomplete: 'off', error: errors.email, hint: 'E-mail ou téléphone : sert d\'identifiant de connexion' }) %>
+      <%- include('../../../partials/field', { name: 'telephone', label: 'Téléphone', type: 'tel', inputmode: 'tel', value: values.telephone, autocomplete: 'off', placeholder: '77 000 00 00', error: errors.telephone }) %>
+    </div>
+
+    <fieldset class="flex flex-col gap-2">
+      <legend class="mb-1 text-sm font-semibold">Rôle <span class="text-danger" aria-hidden="true">*</span></legend>
+      <div class="grid gap-2 sm:grid-cols-3">
+        <% roles.forEach((r) => { const checked = (values.role || 'CAISSIER') === r.value; %>
+          <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-brand has-checked:bg-brand-50 <%= checked ? 'border-brand bg-brand-50' : 'border-line' %>">
+            <input type="radio" name="role" value="<%= r.value %>" <%= checked ? 'checked' : '' %> class="mt-1 accent-brand">
+            <span>
+              <span class="block font-semibold"><%= r.label %></span>
+              <span class="block text-xs text-muted"><%= r.value === 'ADMIN' ? 'Tous les sites, tous les droits' : r.value === 'GERANT' ? 'Son site : caisses, journal' : 'Encaissements de ses caisses' %></span>
+            </span>
+          </label>
+        <% }) %>
+      </div>
+      <% if (errors.role) { %><p class="text-sm font-medium text-danger"><%= errors.role %></p><% } %>
+    </fieldset>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="f-siteId" class="text-sm font-semibold">Site de rattachement</label>
+      <select id="f-siteId" name="siteId" class="h-11 rounded-xl border bg-white px-3 <%= errors.siteId ? 'border-danger' : 'border-slate-300' %>">
+        <option value="">— Aucun (administrateur) —</option>
+        <% sites.forEach((s) => { %><option value="<%= s.id %>" <%= String(values.siteId) === String(s.id) ? 'selected' : '' %>><%= s.nom %> (<%= s.code %>)</option><% }) %>
+      </select>
+      <% if (errors.siteId) { %><p class="text-sm font-medium text-danger"><%= errors.siteId %></p><% } else { %><p class="text-xs text-muted">Obligatoire pour un gérant ou un caissier.</p><% } %>
+    </div>
+
+    <div class="flex flex-wrap gap-3 border-t border-line pt-5">
+      <button type="submit" class="btn-primary"><%= item ? 'Enregistrer' : "Créer l'utilisateur" %></button>
+      <a href="/admin/utilisateurs" class="btn-ghost">Annuler</a>
+    </div>
+    <% if (!item) { %><p class="text-sm text-muted">Un mot de passe provisoire sera généré et affiché une seule fois après la création.</p><% } %>
+  </form>
+
+  <% if (item) { %>
+    <aside class="flex flex-col gap-4">
+      <section class="card flex flex-col gap-3">
+        <h2 class="font-bold">Mot de passe</h2>
+        <p class="text-sm text-muted">Génère un nouveau mot de passe provisoire. La personne devra le changer à sa prochaine connexion.</p>
+        <form method="post" action="/admin/utilisateurs/<%= item.id %>/mot-de-passe">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button type="submit" class="btn-ghost w-full">Réinitialiser le mot de passe</button>
+        </form>
+      </section>
+      <% if (item.id !== user.id) { %>
+        <section class="card flex flex-col gap-3">
+          <h2 class="font-bold"><%= item.actif ? 'Désactiver le compte' : 'Réactiver le compte' %></h2>
+          <p class="text-sm text-muted"><%= item.actif ? "La personne ne pourra plus se connecter. Son historique est conservé." : 'La personne pourra de nouveau se connecter.' %></p>
+          <form method="post" action="/admin/utilisateurs/<%= item.id %>/statut">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn w-full <%= item.actif ? 'border border-red-200 bg-danger-50 text-danger' : 'border border-emerald-200 bg-success-50 text-success' %>"><%= item.actif ? 'Désactiver' : 'Réactiver' %></button>
+          </form>
+        </section>
+      <% } %>
+    </aside>
+  <% } %>
+</div>

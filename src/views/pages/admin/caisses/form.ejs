@@ -1,0 +1,50 @@
+<%- include('../../../partials/admin-header', { title: item ? item.libelle : 'Nouvelle caisse' }) %>
+
+<form method="post" action="<%= item ? '/admin/caisses/' + item.id : '/admin/caisses' %>" class="card flex max-w-3xl flex-col gap-5" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+  <div class="flex flex-col gap-1.5">
+    <label for="f-siteId" class="text-sm font-semibold">Site</label>
+    <% if (lockSite) { const s = sites.find((x) => x.id === siteId) || sites[0]; %>
+      <p id="f-siteId" class="flex h-11 items-center rounded-xl bg-canvas px-3 font-semibold"><%= s ? s.nom : '—' %></p>
+      <input type="hidden" name="siteId" value="<%= siteId %>">
+    <% } else { %>
+      <select id="f-siteId" name="siteId" data-reload-param="siteId" class="h-11 rounded-xl border border-slate-300 bg-white px-3">
+        <% sites.forEach((s) => { %><option value="<%= s.id %>" <%= siteId === s.id ? 'selected' : '' %>><%= s.nom %> (<%= s.code %>)</option><% }) %>
+      </select>
+      <p class="text-xs text-muted">Le site ne pourra plus être changé après la création. La liste des personnes affectables suit le site choisi.</p>
+    <% } %>
+    <% if (errors.siteId) { %><p class="text-sm font-medium text-danger"><%= errors.siteId %></p><% } %>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)]">
+    <%- include('../../../partials/field', { name: 'code', label: 'Code', value: values.code, required: true, error: errors.code, hint: 'Ex. C1' }) %>
+    <%- include('../../../partials/field', { name: 'libelle', label: 'Libellé', value: values.libelle, required: true, error: errors.libelle, placeholder: 'Caisse 1 · Comptoir' }) %>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <%- include('../../../partials/field', { name: 'plafondEspeces', label: "Plafond d'espèces (FCFA)", inputmode: 'numeric', value: values.plafondEspeces ? formatAmount(values.plafondEspeces) : '', error: errors.plafondEspeces, hint: 'Au-delà, une remise au coffre est conseillée. Vide = aucun plafond.' }) %>
+    <%- include('../../../partials/field', { name: 'seuilEcart', label: "Seuil d'écart à la clôture (FCFA)", inputmode: 'numeric', value: values.seuilEcart !== undefined ? formatAmount(values.seuilEcart) : '1 000', error: errors.seuilEcart, hint: 'Au-delà, justification et validation obligatoires.' }) %>
+  </div>
+
+  <fieldset class="flex flex-col gap-2 border-t border-line pt-5">
+    <legend class="mb-1 text-sm font-semibold">Personnes autorisées sur cette caisse</legend>
+    <% if (!assignable.length) { %>
+      <p class="text-sm text-muted">Aucun caissier ni gérant actif sur ce site. <a href="/admin/utilisateurs/nouveau">Créer un utilisateur</a>.</p>
+    <% } else { %>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <% assignable.forEach((u) => { const on = assignedIds.includes(u.id); %>
+          <label class="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-checked:border-brand has-checked:bg-brand-50 <%= on ? 'border-brand bg-brand-50' : 'border-line' %>">
+            <input type="checkbox" name="caissierIds" value="<%= u.id %>" <%= on ? 'checked' : '' %> class="size-5 accent-brand">
+            <span><span class="block font-semibold"><%= u.fullName() %></span><span class="block text-xs text-muted"><%= u.role === 'GERANT' ? 'Gérant' : 'Caissier' %></span></span>
+          </label>
+        <% }) %>
+      </div>
+    <% } %>
+    <% if (errors.caissierIds) { %><p class="text-sm font-medium text-danger"><%= errors.caissierIds %></p><% } %>
+  </fieldset>
+
+  <div class="flex flex-wrap gap-3 border-t border-line pt-5">
+    <button type="submit" class="btn-primary"><%= item ? 'Enregistrer' : 'Créer la caisse' %></button>
+    <a href="/admin/caisses" class="btn-ghost">Annuler</a>
+  </div>
+</form>

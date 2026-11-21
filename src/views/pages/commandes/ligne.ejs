@@ -1,0 +1,97 @@
+<%
+  // Paramètres : r (valeurs), i (index), catalogue, errors
+  const e = (f) => errors[`lignes.${i}.${f}`];
+  const selected = String(r.varianteId || '');
+  const opts = [].concat(r.options || []).map(String).join(',');
+%>
+<div data-row data-ligne data-selected-options="<%= opts %>" class="flex flex-col gap-3 rounded-[18px] bg-white p-3.5 ring-brand focus-within:ring-2">
+  <div class="flex items-start gap-3">
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <label for="l-<%= i %>-v" class="text-xs font-semibold text-muted">Article</label>
+      <select id="l-<%= i %>-v" name="lignes[<%= i %>][varianteId]" data-variante data-combobox data-placeholder="Rechercher un article (nom, catégorie)…" class="h-12 rounded-xl border bg-white px-3 text-base <%= e('varianteId') ? 'border-danger' : 'border-slate-300' %>">
+        <option value="" data-combo-masque>— Choisir dans le catalogue —</option>
+        <option value="libre" <%= selected === 'libre' ? 'selected' : '' %>>✎ Ligne libre (hors catalogue)</option>
+        <% catalogue.forEach((g) => { %>
+          <optgroup label="<%= g.nom %>">
+            <% g.items.forEach((it) => { %>
+              <option value="<%= it.id %>" <%= selected === String(it.id) ? 'selected' : '' %>
+                data-mode="<%= it.modeTarif %>" data-unite="<%= it.unite %>"
+                data-prix-p="<%= it.prix.PARTICULIER %>" data-prix-r="<%= it.prix.REVENDEUR %>"
+                data-options="<%= JSON.stringify(it.options) %>"><%= it.libelle %></option>
+            <% }) %>
+          </optgroup>
+        <% }) %>
+      </select>
+      <% if (e('varianteId')) { %><span class="text-xs font-medium text-danger"><%= e('varianteId') %></span><% } %>
+    </div>
+    <button type="button" data-remove-row class="mt-6 flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-danger-50 hover:text-danger" aria-label="Retirer la ligne">✕</button>
+  </div>
+
+  <div data-libre hidden class="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div class="flex flex-col gap-1">
+      <label for="l-<%= i %>-d" class="text-xs font-semibold text-muted">Désignation</label>
+      <input id="l-<%= i %>-d" name="lignes[<%= i %>][designation]" value="<%= r.designation || '' %>" placeholder="Ex. Création de maquette logo" class="h-11 rounded-xl border px-3 <%= e('designation') ? 'border-danger' : 'border-slate-300' %>">
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="l-<%= i %>-m" class="text-xs font-semibold text-muted">Tarification</label>
+      <select id="l-<%= i %>-m" name="lignes[<%= i %>][modeTarif]" data-mode-libre class="h-11 rounded-xl border border-slate-300 bg-white px-3">
+        <option value="UNITE" <%= r.modeTarif !== 'M2' ? 'selected' : '' %>>À l'unité</option>
+        <option value="M2" <%= r.modeTarif === 'M2' ? 'selected' : '' %>>Au m²</option>
+      </select>
+    </div>
+  </div>
+
+  <div data-m2 hidden class="flex flex-col gap-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-xs font-semibold text-muted">Dimensions</span>
+      <div role="radiogroup" aria-label="Unité de mesure" class="flex rounded-[10px] bg-slate-100 p-[3px]">
+        <% ['m', 'cm'].forEach((u) => { const on = (r.uniteMesure || 'm') === u; %>
+          <label class="flex h-[34px] min-w-11 cursor-pointer items-center justify-center rounded-lg px-2 text-[13px] font-bold text-muted has-checked:bg-navy has-checked:text-white">
+            <input type="radio" name="lignes[<%= i %>][uniteMesure]" value="<%= u %>" <%= on ? 'checked' : '' %> data-unite-mesure class="sr-only"><%= u %>
+          </label>
+        <% }) %>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="grid flex-1 grid-cols-2 gap-2">
+        <div class="flex flex-col gap-1">
+          <label for="l-<%= i %>-L" class="text-xs font-semibold text-muted">Largeur (<span data-u>m</span>)</label>
+          <input id="l-<%= i %>-L" name="lignes[<%= i %>][largeur]" value="<%= r.largeur ?? '' %>" inputmode="decimal" data-largeur class="h-11 rounded-[10px] border px-2.5 text-base font-semibold <%= e('largeur') ? 'border-danger' : 'border-slate-300' %>">
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="l-<%= i %>-H" class="text-xs font-semibold text-muted">Hauteur (<span data-u>m</span>)</label>
+          <input id="l-<%= i %>-H" name="lignes[<%= i %>][hauteur]" value="<%= r.hauteur ?? '' %>" inputmode="decimal" data-hauteur class="h-11 rounded-[10px] border border-slate-300 px-2.5 text-base font-semibold">
+        </div>
+      </div>
+      <div aria-hidden="true" class="flex h-[72px] w-[88px] shrink-0 items-center justify-center rounded-[10px] bg-canvas">
+        <div data-apercu class="h-[40px] w-[60px] rounded-[3px] border-2 border-brand" style="background: repeating-linear-gradient(180deg, #f28130 0 4px, #fdba74 4px 8px)"></div>
+      </div>
+    </div>
+    <% if (e('largeur')) { %><span class="text-xs font-medium text-danger"><%= e('largeur') %></span><% } %>
+  </div>
+
+  <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-2">
+    <div class="flex flex-col gap-1">
+      <label for="l-<%= i %>-q" class="text-xs font-semibold text-muted" data-label-quantite>Quantité</label>
+      <div class="flex h-11 items-center rounded-[10px] border <%= e('quantite') ? 'border-danger' : 'border-slate-300' %>">
+        <button type="button" data-qte-step="-1" class="h-full w-10 shrink-0 text-xl text-brand" aria-label="Diminuer la quantité">−</button>
+        <input id="l-<%= i %>-q" name="lignes[<%= i %>][quantite]" value="<%= r.quantite || 1 %>" inputmode="numeric" data-quantite class="h-full w-full min-w-0 bg-transparent text-center text-base font-bold">
+        <button type="button" data-qte-step="1" class="h-full w-10 shrink-0 text-xl text-brand" aria-label="Augmenter la quantité">+</button>
+      </div>
+      <% if (e('quantite')) { %><span class="text-xs font-medium text-danger"><%= e('quantite') %></span><% } %>
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="l-<%= i %>-p" class="text-xs font-semibold text-muted"><span data-label-prix>Prix</span> <span data-base class="font-normal"></span></label>
+      <input id="l-<%= i %>-p" name="lignes[<%= i %>][prixUnitaire]" value="<%= r.prixUnitaire ?? '' %>" inputmode="numeric" data-prix class="h-11 rounded-[10px] border px-2.5 text-base font-semibold <%= e('prixUnitaire') ? 'border-danger' : 'border-slate-300' %>">
+      <% if (e('prixUnitaire')) { %><span class="text-xs font-medium text-danger"><%= e('prixUnitaire') %></span><% } %>
+    </div>
+  </div>
+
+  <div data-options class="flex flex-wrap gap-2"></div>
+  <input type="hidden" data-options-name value="lignes[<%= i %>][options][]">
+
+  <div class="flex items-center justify-between gap-3 rounded-xl bg-navy px-3.5 py-2.5 text-white">
+    <span class="text-sm text-blue-200" data-detail>—</span>
+    <strong class="font-display text-lg font-extrabold"><span data-total>0</span> F</strong>
+  </div>
+</div>

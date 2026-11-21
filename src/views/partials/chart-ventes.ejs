@@ -1,0 +1,33 @@
+<%
+  // Ventes vs encaissé (barres groupées). points: [{ label, labelCourt, ventes, encaisse }]
+  const W = 360, H = 190, pl = 40, pr = 6, pt = 10, pb = 26;
+  const pts = points || [];
+  const n = Math.max(1, pts.length);
+  const maxV = Math.max(1, ...pts.map((p) => Math.max(p.ventes, p.encaisse)));
+  const y = (v) => pt + ((maxV - Math.max(0, v)) / maxV) * (H - pt - pb);
+  const slot = (W - pl - pr) / n;
+  const bw = Math.min(14, slot * 0.34);
+  const cx = (i) => pl + slot * i + slot / 2;
+  const compact = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v));
+%>
+<figure class="flex flex-col gap-2">
+  <svg viewBox="0 0 <%= W %> <%= H %>" class="h-auto w-full" role="img" aria-label="Ventes et encaissements sur 7 jours">
+    <% [0, 0.5, 1].forEach((k) => { const v = maxV * k; %>
+      <line x1="<%= pl %>" x2="<%= W - pr %>" y1="<%= y(v).toFixed(1) %>" y2="<%= y(v).toFixed(1) %>" class="stroke-line" <%- k ? 'stroke-dasharray="3 4"' : '' %>/>
+      <text x="<%= pl - 6 %>" y="<%= (y(v) + 4).toFixed(1) %>" text-anchor="end" class="fill-muted text-[10px]"><%= compact(v) %></text>
+    <% }) %>
+    <% pts.forEach((p, i) => { %>
+      <g>
+        <title><%= p.label %> : ventes <%= formatFCFA(p.ventes) %>, encaissé <%= formatFCFA(p.encaisse) %></title>
+        <rect x="<%= (cx(i) - bw - 1).toFixed(1) %>" y="<%= y(p.ventes).toFixed(1) %>" width="<%= bw.toFixed(1) %>" height="<%= (y(0) - y(p.ventes)).toFixed(1) %>" rx="2" class="fill-navy"/>
+        <rect x="<%= (cx(i) + 1).toFixed(1) %>" y="<%= y(p.encaisse).toFixed(1) %>" width="<%= bw.toFixed(1) %>" height="<%= (y(0) - y(p.encaisse)).toFixed(1) %>" rx="2" class="fill-sky"/>
+        <rect x="<%= (pl + slot * i).toFixed(1) %>" y="<%= pt %>" width="<%= slot.toFixed(1) %>" height="<%= H - pt - pb %>" fill="transparent"/>
+        <text x="<%= cx(i).toFixed(1) %>" y="<%= H - 8 %>" text-anchor="middle" class="text-[10px] <%= i === pts.length - 1 ? 'fill-ink font-bold' : 'fill-muted' %>"><%= i === pts.length - 1 ? 'Auj.' : p.labelCourt %></text>
+      </g>
+    <% }) %>
+  </svg>
+  <figcaption class="flex gap-4 text-xs font-semibold text-muted">
+    <span class="flex items-center gap-1.5"><span aria-hidden="true" class="size-3 rounded-sm bg-navy"></span>Ventes</span>
+    <span class="flex items-center gap-1.5"><span aria-hidden="true" class="size-3 rounded-sm bg-sky"></span>Encaissé</span>
+  </figcaption>
+</figure>

@@ -1,0 +1,24 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Fichiers générés
+public/css/app.css
+coverage/
+logs/
+*.log
+
+# Données locales
+docker-data/
+uploads/
+storage/
+
+# Système / éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Documents client (ne pas versionner)
+*.pdf

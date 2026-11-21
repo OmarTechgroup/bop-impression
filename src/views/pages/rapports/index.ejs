@@ -1,0 +1,271 @@
+<%
+  const s = synthese;
+  const p = precedent;
+  const P = periode;
+  const filtres = { siteId: query.siteId || '', caisseId: query.caisseId || '', userId: query.userId || '' };
+  const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+  const url = (extra) => '?' + new URLSearchParams(clean({ ...filtres, periode: P.type, date: P.ref, ...(P.type === 'perso' ? { du: P.du, au: P.au } : {}), ...extra })).toString();
+  const shift = (n) => {
+    const d = new Date(P.du + 'T00:00:00Z');
+    if (P.type === 'mois') d.setUTCMonth(d.getUTCMonth() + n);
+    else d.setUTCDate(d.getUTCDate() + n * (P.type === 'semaine' ? 7 : 1));
+    return d.toISOString().slice(0, 10);
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  const vari = (a, b) => (b ? Math.round(((a - b) / Math.abs(b)) * 100) : null);
+  const pdfUrl = '/rapports/pdf' + url({});
+%>
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="text-sm font-medium text-muted"><%= libelleFiltres || 'Rapport' %></p>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">Rapports</h1>
+  </div>
+  <div class="flex gap-2">
+    <a href="<%= pdfUrl %>" target="_blank" rel="noopener" class="btn-ghost">Voir le PDF</a>
+    <a href="<%= pdfUrl %>&dl=1" class="btn-primary"><%- include('../../partials/icon', { name: 'download', cls: 'size-4' }) %>Exporter en PDF</a>
+  </div>
+</header>
+
+<section class="card mb-6 flex flex-col gap-4">
+  <div class="flex flex-wrap items-center gap-3">
+    <nav aria-label="Période" class="flex rounded-xl bg-canvas p-1 text-sm font-semibold">
+      <% [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']].forEach(([k, l]) => { %>
+        <a href="<%= url({ periode: k, date: P.type === 'perso' ? today : P.ref, du: '', au: '' }) %>" class="rounded-lg px-3 py-1.5 <%= P.type === k ? 'bg-white text-ink shadow-sm' : 'text-muted' %>" <%- P.type === k ? 'aria-current="true"' : '' %>><%= l %></a>
+      <% }) %>
+    </nav>
+    <% if (P.type !== 'perso') { %>
+      <div class="flex items-center gap-1">
+        <a href="<%= url({ date: shift(-1) }) %>" class="btn-ghost size-10 p-0" aria-label="Période précédente">‹</a>
+        <strong class="min-w-40 text-center text-sm"><%= P.libelle.charAt(0).toUpperCase() + P.libelle.slice(1) %></strong>
+        <a href="<%= url({ date: shift(1) }) %>" class="btn-ghost size-10 p-0 <%= P.au >= today ? 'pointer-events-none opacity-40' : '' %>" aria-label="Période suivante" <%- P.au >= today ? 'aria-disabled="true"' : '' %>>›</a>
+      </div>
+    <% } else { %><strong class="text-sm"><%= P.libelle %></strong><% } %>
+  </div>
+  <form method="get" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+    <input type="hidden" name="periode" value="perso">
+    <div class="flex flex-col gap-1"><label for="du" class="text-xs font-semibold text-muted">Du</label><input id="du" name="du" type="date" value="<%= P.du %>" class="h-11 rounded-xl border border-slate-300 px-3"></div>
+    <div class="flex flex-col gap-1"><label for="au" class="text-xs font-semibold text-muted">Au</label><input id="au" name="au" type="date" value="<%= P.au %>" class="h-11 rounded-xl border border-slate-300 px-3"></div>
+    <% if (sites.length) { %>
+      <div class="flex flex-col gap-1"><label for="siteId" class="text-xs font-semibold text-muted">Site</label>
+        <select id="siteId" name="siteId" class="h-11 rounded-xl border border-slate-300 bg-white px-3"><option value="">Tous</option><% sites.forEach((x) => { %><option value="<%= x.id %>" <%= filtres.siteId == x.id ? 'selected' : '' %>><%= x.nom %></option><% }) %></select></div>
+    <% } %>
+    <div class="flex flex-col gap-1"><label for="caisseId" class="text-xs font-semibold text-muted">Caisse</label>
+      <select id="caisseId" name="caisseId" class="h-11 rounded-xl border border-slate-300 bg-white px-3"><option value="">Toutes</option><% caisses.forEach((x) => { %><option value="<%= x.id %>" <%= filtres.caisseId == x.id ? 'selected' : '' %>><%= x.code %> · <%= x.libelle %></option><% }) %></select></div>
+    <% if (users.length) { %>
+      <div class="flex flex-col gap-1"><label for="userId" class="text-xs font-semibold text-muted">Utilisateur</label>
+        <select id="userId" name="userId" class="h-11 rounded-xl border border-slate-300 bg-white px-3"><option value="">Tous</option><% users.forEach((x) => { %><option value="<%= x.id %>" <%= filtres.userId == x.id ? 'selected' : '' %>><%= x.prenom %> <%= x.nom %></option><% }) %></select></div>
+    <% } %>
+    <button class="btn-primary self-end">Afficher</button>
+  </form>
+</section>
+
+
+<%
+  // ---------- Indicateurs ----------
+  const pct = (v) => String(v).replace('.', ',');
+  const badge = (v, { inverse = false, hero = false } = {}) => {
+    if (v === null || v === undefined) return '';
+    const bon = inverse ? v <= 0 : v >= 0;
+    const cls = hero ? 'bg-white/15 text-white' : bon ? 'bg-success-50 text-success' : 'bg-danger-50 text-danger';
+    return `<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${cls}" title="vs période précédente">${v > 0 ? '▲' : v < 0 ? '▼' : '='} ${v > 0 ? '+' : ''}${v} %</span>`;
+  };
+  // Mini courbe du CA dans la carte principale
+  const spark = (() => {
+    if (evolution.length < 2) return null;
+    const W = 240, H = 56;
+    const vals = evolution.map((x) => x.ventes);
+    const mx = Math.max(1, ...vals);
+    const xy = vals.map((v, i) => [(i / (vals.length - 1)) * W, H - 4 - (v / mx) * (H - 8)]);
+    const ligne = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    return { W, H, ligne, aire: `${ligne} L${W},${H} L0,${H} Z` };
+  })();
+  const anneau = (v, cls) => {
+    const p = Math.max(0, Math.min(100, v));
+    return `<svg viewBox="0 0 42 42" class="size-14 shrink-0" aria-hidden="true"><circle cx="21" cy="21" r="15.915" fill="none" class="stroke-canvas" stroke-width="5"/><circle cx="21" cy="21" r="15.915" fill="none" class="${cls}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${p.toFixed(1)} ${(100 - p).toFixed(1)}" stroke-dashoffset="25"/><text x="21" y="24" text-anchor="middle" class="fill-ink text-[9px] font-bold">${Math.round(p)}%</text></svg>`;
+  };
+  const petites = [
+    { l: 'Commandes', icon: 'file', pastille: 'bg-brand-50 text-brand', v: s.nbCommandes, raw: true, var: vari(s.nbCommandes, p.nbCommandes), note: `Panier moyen ${formatAmount(s.panierMoyen)} F` },
+    { l: 'Dépenses', icon: 'receipt', pastille: 'bg-accent-50 text-accent-ink', v: s.depenses, var: vari(s.depenses, p.depenses), inverse: true, note: s.ca ? `${pct(Math.round((s.depenses / s.ca) * 1000) / 10)} % du CA` : '' },
+    { l: 'Reste à recouvrer', icon: 'inbox', pastille: s.resteARecouvrer ? 'bg-danger-50 text-danger' : 'bg-slate-100 text-muted', v: s.resteARecouvrer, tone: s.resteARecouvrer ? 'text-danger' : 'text-ink', var: vari(s.resteARecouvrer, p.resteARecouvrer), inverse: true, note: 'Commandes de la période' },
+    { l: 'Remises & remboursements', icon: 'tag', pastille: 'bg-sky-50 text-sky-ink', v: s.remises + s.rembourse, note: `Remises ${formatAmount(s.remises)} F · Remb. ${formatAmount(s.rembourse)} F` },
+  ];
+%>
+<section aria-label="Indicateurs" class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+  <div class="col-span-2 flex flex-col justify-between gap-3 overflow-hidden rounded-2xl bg-navy p-5 text-white shadow-card">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span aria-hidden="true" class="flex size-9 items-center justify-center rounded-lg bg-white/10"><%- include('../../partials/icon', { name: 'chart', cls: 'size-4' }) %></span>
+        <p class="text-sm font-semibold text-blue-200">Chiffre d'affaires</p>
+      </div>
+      <%- badge(vari(s.ca, p.ca), { hero: true }) %>
+    </div>
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <p class="font-display text-3xl leading-none font-extrabold lg:text-4xl"><%= formatAmount(s.ca) %> <span class="text-base font-bold text-blue-200">F</span></p>
+        <p class="mt-1.5 text-xs text-blue-200">Période précédente : <%= formatAmount(p.ca) %> F</p>
+      </div>
+      <% if (spark) { %>
+        <svg viewBox="0 0 <%= spark.W %> <%= spark.H %>" class="hidden h-14 w-48 shrink-0 sm:block" preserveAspectRatio="none" aria-hidden="true">
+          <path d="<%= spark.aire %>" class="fill-sky/20"/>
+          <path d="<%= spark.ligne %>" fill="none" class="stroke-sky" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-card lg:p-5">
+    <div class="flex items-center justify-between gap-2">
+      <p class="min-w-0 truncate text-xs font-semibold text-muted lg:text-sm">Encaissé net</p>
+      <%- badge(vari(s.encaisseNet, p.encaisseNet)) %>
+    </div>
+    <div class="flex items-center gap-3">
+      <%- anneau(s.tauxEncaissement, 'stroke-success') %>
+      <div class="min-w-0">
+        <p class="font-display text-lg leading-tight font-extrabold break-words text-success lg:text-2xl"><%= formatAmount(s.encaisseNet) %> <span class="text-xs font-bold text-muted">F</span></p>
+        <p class="text-xs text-muted">du CA encaissé</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-card lg:p-5">
+    <div class="flex items-center justify-between gap-2">
+      <p class="min-w-0 truncate text-xs font-semibold text-muted lg:text-sm">Bénéfice</p>
+      <%- badge(vari(s.benefice, p.benefice)) %>
+    </div>
+    <p class="font-display text-lg leading-tight font-extrabold break-words lg:text-2xl <%= s.benefice >= 0 ? 'text-success' : 'text-danger' %>"><%= formatAmount(s.benefice) %> <span class="text-xs font-bold text-muted">F</span></p>
+    <% if (s.ca) { %>
+      <div class="mt-auto">
+        <div class="mb-1 flex justify-between text-xs"><span class="text-muted">Marge</span><strong class="<%= s.marge >= 0 ? 'text-success' : 'text-danger' %>"><%= pct(s.marge) %> %</strong></div>
+        <div class="h-2 overflow-hidden rounded-full bg-canvas" aria-hidden="true"><div class="h-full rounded-full <%= s.marge >= 0 ? 'bg-success' : 'bg-danger' %>" style="width: <%= Math.max(2, Math.min(100, Math.abs(s.marge))) %>%"></div></div>
+      </div>
+    <% } else { %><p class="text-xs text-muted">Aucune vente sur la période</p><% } %>
+  </div>
+
+  <% petites.forEach((k) => { %>
+    <div class="flex min-w-0 flex-col gap-1.5 rounded-2xl bg-white p-4 shadow-card lg:p-5">
+      <div class="flex items-center gap-2">
+        <span aria-hidden="true" class="flex size-8 shrink-0 items-center justify-center rounded-lg <%= k.pastille %>"><%- include('../../partials/icon', { name: k.icon, cls: 'size-4' }) %></span>
+        <p class="min-w-0 flex-1 truncate text-xs font-semibold text-muted lg:text-sm"><%= k.l %></p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="font-display text-lg leading-tight font-extrabold break-words lg:text-2xl <%= k.tone || 'text-ink' %>"><%= k.raw ? k.v : formatAmount(k.v) %><% if (!k.raw) { %> <span class="text-xs font-bold text-muted">F</span><% } %></p>
+        <%- badge(k.var, { inverse: k.inverse }) %>
+      </div>
+      <% if (k.note) { %><p class="text-xs leading-snug text-muted"><%= k.note %></p><% } %>
+    </div>
+  <% }) %>
+</section>
+
+<% if (evolution.length > 1) { const tot = evolution.reduce((a, x) => ({ v: a.v + x.ventes, d: a.d + x.depenses, b: a.b + x.benefice }), { v: 0, d: 0, b: 0 }); %>
+  <section class="card mb-6">
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <h2 class="text-lg font-bold">Évolution sur la période</h2>
+      <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <div><dt class="text-xs text-muted">Revenus</dt><dd class="font-bold text-brand"><%= formatAmount(tot.v) %> F</dd></div>
+        <div><dt class="text-xs text-muted">Dépenses</dt><dd class="font-bold text-accent-ink"><%= formatAmount(tot.d) %> F</dd></div>
+        <div><dt class="text-xs text-muted">Bénéfice</dt><dd class="font-bold <%= tot.b >= 0 ? 'text-success' : 'text-danger' %>"><%= formatAmount(tot.b) %> F</dd></div>
+      </dl>
+    </div>
+    <%- include('../../partials/chart-evolution', { points: evolution }) %>
+  </section>
+<% } %>
+
+<%
+  // ---------- Répartitions ----------
+  const vide = (msg) => `<p class="py-6 text-center text-sm text-muted">${msg || 'Aucune donnée sur la période.'}</p>`;
+  const ops = (n) => `${n} opération${n > 1 ? 's' : ''}`;
+%>
+<div class="mb-6 grid gap-6 lg:grid-cols-2">
+<section class="card">
+  <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="font-bold">Encaissements par mode</h2>
+    <p class="text-sm text-muted">Total net <strong class="text-ink"><%= formatAmount(s.encaisseNet) %> F</strong></p>
+  </div>
+  <% if (!s.parMode.length) { %><%- vide() %><% } else { %>
+    <%- include('../../partials/chart-anneaux', { items: s.parMode.map((x) => ({ label: x.libelle, value: x.montant, sub: ops(x.nombre) })) }) %>
+  <% } %>
+</section>
+
+<section class="card">
+  <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="font-bold">Dépenses par catégorie</h2>
+    <p class="text-sm text-muted">Total <strong class="text-ink"><%= formatAmount(s.depenses) %> F</strong></p>
+  </div>
+  <% if (!s.depParCategorie.length) { %><%- vide('Aucune dépense sur la période.') %><% } else { %>
+    <%- include('../../partials/chart-anneaux', { items: s.depParCategorie.map((x) => ({ label: x.nom, value: x.montant, sub: `${x.nombre} dépense${x.nombre > 1 ? 's' : ''}` })) }) %>
+  <% } %>
+</section>
+</div>
+
+<div class="mb-6 grid gap-6 lg:grid-cols-2">
+  <section class="card">
+    <h2 class="mb-4 font-bold">Encaissements par caisse</h2>
+    <% if (!s.parCaisse.length) { %><%- vide() %><% } else { %>
+      <%- include('../../partials/chart-barres-v', { items: s.parCaisse.map((x) => ({ label: x.libelle, value: x.montant, sub: ops(x.nombre) })), tone: 'bg-brand' }) %>
+    <% } %>
+  </section>
+  <section class="card">
+    <h2 class="mb-4 font-bold">Encaissements par utilisateur</h2>
+    <% if (!s.parUtilisateur.length) { %><%- vide() %><% } else { %>
+      <%- include('../../partials/chart-barres-v', { items: s.parUtilisateur.map((x) => ({ label: x.libelle, value: x.montant, sub: ops(x.nombre) })), tone: 'bg-sky' }) %>
+    <% } %>
+  </section>
+</div>
+
+<%
+  const qte = (x) => (x.m2 ? `${pct(x.surface)} m²` : `${x.quantite} ${x.unite || ''}`.trim());
+  const manquants = s.ecarts.filter((e) => e.ecart < 0).reduce((a, e) => a + e.ecart, 0);
+  const excedents = s.ecarts.filter((e) => e.ecart > 0).reduce((a, e) => a + e.ecart, 0);
+%>
+<div class="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+  <section class="card">
+    <div class="mb-4 flex items-baseline justify-between gap-3">
+      <h2 class="font-bold">Prestations vendues</h2>
+      <% if (s.top.length) { %><span class="text-xs text-muted"><%= s.top.length %> prestation<%= s.top.length > 1 ? 's' : '' %></span><% } %>
+    </div>
+    <% if (!s.top.length) { %><%- vide('Aucune vente sur la période.') %><% } else { %>
+      <%- include('../../partials/chart-barres-h', { items: s.top.slice(0, 8).map((x) => ({ label: x.designation, value: x.ca, sub: `${qte(x)} · ${x.part} % du CA` })), tone: 'bg-accent' }) %>
+      <% if (s.top.length) { %>
+        <details class="mt-5 border-t border-line pt-3">
+          <summary class="cursor-pointer text-sm font-semibold text-brand">Voir le détail complet</summary>
+          <div class="mt-3 overflow-x-auto">
+            <table class="w-full min-w-[480px] text-sm">
+              <thead><tr class="border-y border-line text-left text-xs text-muted"><th class="px-3 py-2 font-semibold">Prestation</th><th class="px-3 py-2 text-right font-semibold">Quantité</th><th class="px-3 py-2 text-right font-semibold">Part</th><th class="px-3 py-2 text-right font-semibold">CA</th></tr></thead>
+              <tbody>
+                <% s.top.forEach((x) => { %><tr class="border-b border-slate-100"><td class="px-3 py-2"><%= x.designation %></td><td class="px-3 py-2 text-right"><%= qte(x) %></td><td class="px-3 py-2 text-right"><%= x.part %> %</td><td class="px-3 py-2 text-right font-semibold"><%= formatAmount(x.ca) %></td></tr><% }) %>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      <% } %>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2 class="mb-4 font-bold">Écarts de caisse</h2>
+    <% if (!s.ecarts.length) { %>
+      <div class="flex flex-col items-center gap-2 py-6 text-center">
+        <span aria-hidden="true" class="flex size-10 items-center justify-center rounded-full bg-success-50 text-success"><%- include('../../partials/icon', { name: 'check', cls: 'size-5' }) %></span>
+        <p class="text-sm text-muted">Aucun écart à la clôture sur la période.</p>
+      </div>
+    <% } else { %>
+      <div class="mb-3 grid grid-cols-2 gap-2">
+        <div class="rounded-xl bg-danger-50 p-3"><p class="text-xs font-semibold text-danger">Manquants</p><p class="font-display text-lg font-extrabold text-danger"><%= formatAmount(manquants) %></p></div>
+        <div class="rounded-xl bg-success-50 p-3"><p class="text-xs font-semibold text-success">Excédents</p><p class="font-display text-lg font-extrabold text-success">+<%= formatAmount(excedents) %></p></div>
+      </div>
+      <ul class="-mx-2 divide-y divide-slate-100 text-sm">
+        <% s.ecarts.forEach((e) => { %>
+          <li>
+            <a href="/caisse/sessions/<%= e.id %>" class="flex items-center gap-2.5 rounded-lg px-2 py-2.5 hover:bg-canvas">
+              <span aria-hidden="true" class="size-2.5 shrink-0 rounded-full <%= e.ecart < 0 ? 'bg-danger' : 'bg-success' %>"></span>
+              <span class="min-w-0 flex-1"><span class="block truncate font-semibold"><%= e.caisse.libelle %></span><span class="text-xs text-muted"><%= new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(e.clotureLe)) %> · <%= e.caissier.prenom %> <%= e.caissier.nom %></span></span>
+              <strong class="tabular-nums <%= e.ecart < 0 ? 'text-danger' : 'text-success' %>"><%= e.ecart > 0 ? '+' : '' %><%= formatAmount(e.ecart) %></strong>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</div>
+
+<script src="/js/rapports.js?v=<%= assetV %>" defer></script>

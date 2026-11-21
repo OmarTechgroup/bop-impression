@@ -1,0 +1,7 @@
+<%# Sélecteur de dépôt (recharge la page). Paramètres : depots, depot, name (défaut depotId), label %>
+<div class="flex flex-col gap-1">
+  <label for="sel-depot" class="text-xs font-semibold text-muted"><%= locals.label || 'Dépôt' %></label>
+  <select id="sel-depot" name="<%= locals.name || 'depotId' %>" <%- locals.reload === false ? '' : 'data-reload-param="depotId"' %> class="h-11 rounded-xl border border-slate-300 bg-white px-3 font-semibold">
+    <% depots.forEach((d) => { %><option value="<%= d.id %>" <%= depot && depot.id === d.id ? 'selected' : '' %>><%= d.site.nom %> · <%= d.nom %><%= d.estPrincipal ? ' (principal)' : '' %></option><% }) %>
+  </select>
+</div>

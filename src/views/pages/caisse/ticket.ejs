@@ -1,0 +1,19 @@
+<main class="sheet">
+  <header class="head">
+    <img src="/img/logo-bop.png" alt="" class="logo">
+    <div>
+      <p class="brand"><%= appName %></p>
+      <p><%= session.site.nom %></p>
+    </div>
+  </header>
+  <h1>Ticket de clôture</h1>
+  <p class="center">Session n° <%= session.id %> · <%= { OUVERTE: 'en cours', CLOTUREE: 'à valider', VALIDEE: 'validée' }[session.statut] %></p>
+
+  <%- include('../../partials/session-recap', { session, calc, typeLabels, coupures, compact: format === 'ticket' }) %>
+
+  <div class="signatures">
+    <div>Caissier<br><br>…………………………</div>
+    <div>Responsable<br><br>…………………………</div>
+  </div>
+  <p class="center small">Imprimé le <%= new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date()) %></p>
+</main>

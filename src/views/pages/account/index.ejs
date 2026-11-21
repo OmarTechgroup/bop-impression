@@ -1,0 +1,21 @@
+<header class="mb-6">
+  <h1 class="font-display text-3xl font-extrabold tracking-tight">Mon compte</h1>
+</header>
+<%- include('../../partials/flash') %>
+
+<section class="card flex max-w-xl flex-col gap-5">
+  <div class="flex items-center gap-4">
+    <span aria-hidden="true" class="flex size-14 items-center justify-center rounded-full bg-accent text-lg font-bold text-navy"><%= user.initials %></span>
+    <div>
+      <p class="text-lg font-bold"><%= user.name %></p>
+      <p class="text-sm text-muted"><%= user.roleLabel %> · <%= user.siteName %></p>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-3">
+    <a href="/compte/mot-de-passe" class="btn-ghost">Changer mon mot de passe</a>
+    <form method="post" action="/logout">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn border border-red-200 bg-danger-50 text-danger hover:bg-red-100">Se déconnecter</button>
+    </form>
+  </div>
+</section>

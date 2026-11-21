@@ -1,0 +1,45 @@
+<%#
+  Histogramme en colonnes verticales navigable (public/js/rapports.js) : clic sur une colonne
+  ou flèches ‹ › pour afficher le montant exact. Paramètres :
+    items = [{ label, value, sub? }]   (value = montant brut ; sub = petite note sous le libellé)
+    tone  = classe de fond des colonnes (défaut 'bg-brand')
+%>
+<%
+  const rows = items || [];
+  const maxV = Math.max(1, ...rows.map((x) => Math.abs(Number(x.value) || 0)));
+  const total = rows.reduce((s, x) => s + Math.max(0, Number(x.value) || 0), 0);
+  const tone = locals.tone || 'bg-brand';
+  const compact = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + ' M' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : String(Math.round(v));
+  const part = (v) => (total ? Math.round((Math.max(0, v) / total) * 100) : 0);
+  const premier = rows[0] || { label: '', value: 0 };
+%>
+<div data-barres class="flex flex-col gap-4">
+  <div class="flex items-center gap-2 rounded-xl bg-canvas p-2">
+    <button type="button" data-barres-prec class="btn-ghost size-10 shrink-0 p-0" aria-label="Élément précédent" <%- rows.length < 2 ? 'disabled' : '' %>>‹</button>
+    <div class="min-w-0 flex-1 text-center" aria-live="polite">
+      <p data-barres-label class="truncate text-xs font-semibold text-muted"><%= premier.label %></p>
+      <p data-barres-montant class="font-display text-xl leading-tight font-extrabold tabular-nums <%= premier.value < 0 ? 'text-danger' : 'text-ink' %>"><%= formatFCFA(premier.value) %></p>
+      <p class="text-[11px] text-muted"><span data-barres-sub><%= premier.sub || '' %></span> · <span data-barres-part><%= part(premier.value) %></span> % du total · <span data-barres-pos>1</span>/<%= rows.length %></p>
+    </div>
+    <button type="button" data-barres-suiv class="btn-ghost size-10 shrink-0 p-0" aria-label="Élément suivant" <%- rows.length < 2 ? 'disabled' : '' %>>›</button>
+  </div>
+  <div class="overflow-x-auto">
+    <ul class="flex min-w-full gap-2 sm:gap-3" role="list">
+      <% rows.forEach((x, i) => { const h = Math.max(2, (Math.abs(x.value) / maxV) * 100); %>
+        <li class="flex min-w-[4.5rem] flex-1">
+          <button type="button" data-barre
+            data-label="<%= x.label %>" data-montant="<%= formatFCFA(x.value) %>" data-sub="<%= x.sub || '' %>" data-part="<%= part(x.value) %>" data-negatif="<%= x.value < 0 ? '1' : '' %>"
+            aria-pressed="<%= i === 0 ? 'true' : 'false' %>" aria-label="<%= x.label %> : <%= formatFCFA(x.value) %>"
+            class="group flex w-full flex-col items-center rounded-lg pt-1 transition-opacity focus-visible:outline-2 focus-visible:outline-brand aria-[pressed=false]:opacity-60 hover:opacity-100">
+            <span class="flex h-48 w-full flex-col items-center justify-end border-b border-line bg-[repeating-linear-gradient(to_top,transparent_0,transparent_calc(25%-1px),var(--color-line)_calc(25%-1px),var(--color-line)_25%)]">
+              <span class="mb-1 text-[11px] font-bold tabular-nums <%= x.value < 0 ? 'text-danger' : 'text-ink' %>"><%= compact(x.value) %></span>
+              <span class="block w-3/5 max-w-12 rounded-t-md ring-offset-2 group-aria-pressed:ring-2 group-aria-pressed:ring-navy/30 <%= x.value < 0 ? 'bg-danger' : tone %>" style="height: calc((100% - 1.25rem) * <%= (h / 100).toFixed(3) %>)"></span>
+            </span>
+            <span class="mt-2 w-full truncate text-center text-xs font-semibold group-aria-pressed:text-brand"><%= x.label %></span>
+            <% if (x.sub) { %><span class="w-full truncate text-center text-[11px] text-muted"><%= x.sub %></span><% } %>
+          </button>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</div>

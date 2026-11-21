@@ -1,0 +1,47 @@
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="text-sm font-medium text-muted"><%= user.role === 'ADMIN' ? 'Tous les clients' : user.role === 'GERANT' ? 'Clients de votre site' : 'Vos clients' %></p>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">Clients</h1>
+  </div>
+  <a href="/clients/nouveau" class="btn-accent"><%- include('../../partials/icon', { name: 'plus', cls: 'size-4' }) %>Nouveau client</a>
+</header>
+<%- include('../../partials/flash') %>
+
+<%- include('../../partials/kpis', { kpis: [
+  { label: 'Clients', value: kpi.total.toLocaleString('fr-FR'), note: filters.q || filters.type ? 'selon la recherche' : 'actifs', icon: 'users', tone: 'brand' },
+  { label: 'Revendeurs', value: kpi.revendeurs.toLocaleString('fr-FR'), note: kpi.total ? `${Math.round((kpi.revendeurs / kpi.total) * 100)} % des clients` : '', icon: 'tag', tone: 'sky' },
+  { label: 'Nouveaux ce mois', value: kpi.nouveaux.toLocaleString('fr-FR'), icon: 'plus', tone: 'success' },
+  { label: 'Créances clients', unit: 'F', value: formatAmount(kpi.creance), note: `${kpi.debiteurs} client(s) débiteur(s)`, icon: 'money', tone: kpi.creance ? 'danger' : 'muted' },
+] }) %>
+
+<form method="get" class="mb-5 flex flex-wrap gap-2">
+  <label class="sr-only" for="q">Rechercher</label>
+  <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Nom ou téléphone…" class="h-12 min-w-56 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-base">
+  <label class="sr-only" for="type">Type</label>
+  <select id="type" name="type" class="h-12 rounded-xl border border-slate-300 bg-white px-3">
+    <option value="">Tous</option>
+    <option value="PARTICULIER" <%= filters.type === 'PARTICULIER' ? 'selected' : '' %>>Particuliers</option>
+    <option value="REVENDEUR" <%= filters.type === 'REVENDEUR' ? 'selected' : '' %>>Revendeurs</option>
+  </select>
+  <button class="btn-primary h-12">Chercher</button>
+</form>
+
+<% if (!clients.length) { %>
+  <div class="vide"><span aria-hidden="true" class="flex size-14 items-center justify-center rounded-2xl bg-canvas text-slate-400"><%- include('../../partials/icon', { name: 'inbox', cls: 'size-7' }) %></span><p class="max-w-sm text-sm"><%= filters.q ? 'Aucun client trouvé.' : 'Aucun client pour le moment.' %></p></div>
+<% } else { %>
+  <ul class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <% clients.forEach((c) => { %>
+      <li>
+        <a href="/clients/<%= c.id %>" class="card flex items-center gap-4 p-4 transition-shadow hover:shadow-raised">
+          <span aria-hidden="true" class="flex size-11 shrink-0 items-center justify-center rounded-full font-bold <%= c.type === 'REVENDEUR' ? 'bg-violet-100 text-violet-700' : 'bg-brand-50 text-brand' %>"><%= c.nom.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() %></span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-bold text-ink"><%= c.nom %></span>
+            <span class="block text-sm text-muted"><%= c.telephone || c.email || '—' %></span>
+          </span>
+          <% if (c.type === 'REVENDEUR') { %><span class="badge bg-violet-100 text-violet-700">Revendeur</span><% } %>
+        </a>
+      </li>
+    <% }) %>
+  </ul>
+<% } %>
+<%- include('../../partials/pagination', { pagination, params: filters, libelle: 'clients' }) %>

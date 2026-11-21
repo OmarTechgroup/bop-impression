@@ -1,0 +1,27 @@
+<%
+  const id = locals.id || 'f-' + name;
+  const err = locals.error;
+  const val = locals.value === undefined || locals.value === null ? '' : locals.value;
+%>
+<div class="flex flex-col gap-1.5 <%= locals.cls || '' %>">
+  <label for="<%= id %>" class="text-sm font-semibold text-ink"><%= label %><% if (locals.required) { %> <span class="text-danger" aria-hidden="true">*</span><% } %></label>
+  <% if (locals.type === 'textarea') { %>
+    <textarea id="<%= id %>" name="<%= name %>" rows="<%= locals.rows || 3 %>"
+      class="rounded-xl border bg-white px-3 py-2.5 text-base <%= err ? 'border-danger' : 'border-slate-300' %>"
+      <%- err ? `aria-invalid="true" aria-describedby="${id}-err"` : '' %>><%= val %></textarea>
+  <% } else { %>
+    <input id="<%= id %>" name="<%= name %>" type="<%= locals.type || 'text' %>" value="<%= val %>"
+      class="h-11 rounded-xl border bg-white px-3 text-base <%= err ? 'border-danger' : 'border-slate-300' %>"
+      <%- locals.required ? 'required' : '' %>
+      <%- locals.autocomplete ? `autocomplete="${locals.autocomplete}"` : '' %>
+      <%- locals.inputmode ? `inputmode="${locals.inputmode}"` : '' %>
+      <%- locals.placeholder ? `placeholder="${locals.placeholder}"` : '' %>
+      <%- locals.autofocus ? 'autofocus' : '' %>
+      <%- err ? `aria-invalid="true" aria-describedby="${id}-err"` : (locals.hint ? `aria-describedby="${id}-hint"` : '') %>>
+  <% } %>
+  <% if (err) { %>
+    <p id="<%= id %>-err" class="text-sm font-medium text-danger"><%= err %></p>
+  <% } else if (locals.hint) { %>
+    <p id="<%= id %>-hint" class="text-xs text-muted"><%= hint %></p>
+  <% } %>
+</div>

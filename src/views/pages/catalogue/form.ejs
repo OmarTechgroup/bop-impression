@@ -1,0 +1,94 @@
+<%
+  const v = values;
+  const err = (k) => errors[k];
+  const amt = (x) => (x === null || x === undefined || x === '' ? '' : (typeof x === 'number' ? formatAmount(x) : x));
+  const variantes = (v.variantes && v.variantes.length ? v.variantes : [{}]);
+  const options = v.options || [];
+%>
+<header class="mb-6">
+  <a href="/catalogue" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Catalogue</a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight"><%= item ? item.nom : 'Nouvelle prestation' %></h1>
+</header>
+<%- include('../../partials/flash') %>
+<% if (Object.keys(errors).length) { %>
+  <div role="alert" class="mb-5 rounded-2xl border border-red-200 bg-danger-50 px-4 py-3 text-sm font-semibold text-danger">Corrigez les champs signalés ci-dessous.</div>
+<% } %>
+
+<form method="post" action="<%= item ? '/catalogue/prestations/' + item.id : '/catalogue/prestations' %>" class="flex flex-col gap-6" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+  <section class="card flex flex-col gap-4">
+    <h2 class="text-lg font-bold">Prestation</h2>
+    <div class="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <%- include('../../partials/field', { name: 'nom', label: 'Nom', value: v.nom, required: true, error: err('nom'), placeholder: 'Ex. Flyers, Sac noir, Bâche imprimée' }) %>
+      <div class="flex flex-col gap-1.5">
+        <label for="f-categorieId" class="text-sm font-semibold">Catégorie <span class="text-danger" aria-hidden="true">*</span></label>
+        <select id="f-categorieId" name="categorieId" class="h-11 rounded-xl border bg-white px-3 <%= err('categorieId') ? 'border-danger' : 'border-slate-300' %>">
+          <option value="">— Choisir —</option>
+          <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= String(v.categorieId) === String(c.id) ? 'selected' : '' %>><%= c.nom %></option><% }) %>
+        </select>
+        <% if (err('categorieId')) { %><p class="text-sm font-medium text-danger"><%= err('categorieId') %></p><% } %>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class="mb-2 text-sm font-semibold">Mode de tarification</legend>
+      <div class="grid gap-2 sm:grid-cols-3">
+        <% [['UNITE', "À l'unité", 'Prix × quantité (pièce, feuille…)'], ['LOT', 'Au lot', 'Prix × nombre de lots'], ['M2', 'Au m²', 'Largeur × hauteur × quantité × prix au m²']].forEach(([val, label, hint]) => { const on = (v.modeTarif || 'UNITE') === val; %>
+          <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-checked:border-brand has-checked:bg-brand-50 <%= on ? 'border-brand bg-brand-50' : 'border-line' %>">
+            <input type="radio" name="modeTarif" value="<%= val %>" <%= on ? 'checked' : '' %> class="mt-1 accent-brand">
+            <span><span class="block font-semibold"><%= label %></span><span class="block text-xs text-muted"><%= hint %></span></span>
+          </label>
+        <% }) %>
+      </div>
+    </fieldset>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      <%- include('../../partials/field', { name: 'unite', label: 'Unité affichée', value: v.unite, placeholder: 'lot, pièce, m², feuille A3…', error: err('unite') }) %>
+      <%- include('../../partials/field', { name: 'quantiteLot', label: 'Pièces par lot', inputmode: 'numeric', value: v.quantiteLot, hint: 'Pour une prestation au lot (ex. 100)', error: err('quantiteLot') }) %>
+      <div class="flex flex-col justify-end gap-2">
+        <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line px-3"><input type="checkbox" name="suiviStock" <%= v.suiviStock === true || v.suiviStock === 'on' ? 'checked' : '' %> class="size-5 accent-brand"><span class="text-sm font-semibold">Article stocké (support)</span></label>
+        <input type="hidden" name="actif" value="off">
+        <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line px-3"><input type="checkbox" name="actif" <%= v.actif === true || v.actif === 'on' ? 'checked' : '' %> class="size-5 accent-brand"><span class="text-sm font-semibold">Prestation active</span></label>
+      </div>
+    </div>
+    <%- include('../../partials/field', { name: 'description', label: 'Description (facultatif)', type: 'textarea', rows: 2, value: v.description }) %>
+  </section>
+
+  <section class="card flex flex-col gap-4" data-rows="variantes">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold">Variantes et prix</h2>
+        <p class="text-sm text-muted">Prix revendeur vide = même prix que le client. Le coût de revient sert au calcul des marges.</p>
+      </div>
+      <button type="button" class="btn-ghost" data-add-row>+ Ajouter une variante</button>
+    </div>
+    <% if (err('variantes')) { %><p class="text-sm font-medium text-danger"><%= err('variantes') %></p><% } %>
+    <div class="flex flex-col gap-3" data-container>
+      <% variantes.forEach((r, i) => { const retired = r.actif === false || r.retirer === 'on'; %>
+        <%- include('variante-row', { r, i, err, amt, retired }) %>
+      <% }) %>
+    </div>
+    <template data-template><%- include('variante-row', { r: {}, i: '__i__', err: () => null, amt, retired: false }) %></template>
+  </section>
+
+  <section class="card flex flex-col gap-4" data-rows="options">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold">Options payantes</h2>
+        <p class="text-sm text-muted">Supplément par unité vendue, ex. « Couleur » +2 000, « Recto/verso » +2 000.</p>
+      </div>
+      <button type="button" class="btn-ghost" data-add-row>+ Ajouter une option</button>
+    </div>
+    <div class="flex flex-col gap-3" data-container>
+      <% options.forEach((r, i) => { %><%- include('option-row', { r, i, err, amt }) %><% }) %>
+    </div>
+    <template data-template><%- include('option-row', { r: {}, i: '__i__', err: () => null, amt }) %></template>
+  </section>
+
+  <div class="flex flex-wrap gap-3">
+    <button type="submit" class="btn-primary h-12 px-6 text-base">Enregistrer</button>
+    <a href="/catalogue" class="btn-ghost h-12">Annuler</a>
+  </div>
+</form>
+<script src="/js/rows.js?v=<%= assetV %>" defer></script>

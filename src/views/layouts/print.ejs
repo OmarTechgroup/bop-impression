@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/css/print.css?v=<%= assetV %>">
+</head>
+<body class="<%= locals.format === 'a4' ? 'a4' : 'ticket' %>">
+  <div class="no-print toolbar">
+    <button type="button" data-print>Imprimer</button>
+    <a href="<%= locals.backHref || '/' %>">Retour</a>
+  </div>
+  <%- body %>
+  <script src="/js/print.js?v=<%= assetV %>" defer></script>
+</body>
+</html>

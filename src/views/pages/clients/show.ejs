@@ -1,0 +1,54 @@
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <a href="/clients" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Clients</a>
+    <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight"><%= client.nom %></h1>
+    <span class="badge mt-2 <%= client.type === 'REVENDEUR' ? 'bg-violet-100 text-violet-700' : 'bg-brand-50 text-brand' %>"><%= client.type === 'REVENDEUR' ? 'Revendeur' : 'Particulier' %></span>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="/commandes/nouvelle?clientId=<%= client.id %>" class="btn-accent"><%- include('../../partials/icon', { name: 'plus', cls: 'size-4' }) %>Nouvelle commande</a>
+    <a href="/clients/<%= client.id %>/modifier" class="btn-ghost">Modifier</a>
+  </div>
+</header>
+<%- include('../../partials/flash') %>
+
+<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+  <section class="card flex flex-col gap-3 self-start text-sm">
+    <% if (client.telephone) { %>
+      <p class="flex items-center justify-between gap-3"><span class="text-muted">Téléphone</span>
+        <span class="flex gap-2">
+          <a href="tel:<%= client.telephone %>" class="font-semibold"><%= client.telephone %></a>
+          <a href="https://wa.me/<%= client.telephone.replace(/^\+/, '').replace(/^(?!221)(\d{9})$/, '221$1') %>" target="_blank" rel="noopener" class="font-semibold text-success">WhatsApp</a>
+        </span>
+      </p>
+    <% } %>
+    <% if (client.email) { %><p class="flex justify-between gap-3"><span class="text-muted">E-mail</span><a href="mailto:<%= client.email %>" class="font-semibold"><%= client.email %></a></p><% } %>
+    <% if (client.adresse) { %><p class="flex justify-between gap-3"><span class="text-muted">Adresse</span><span class="text-right font-semibold"><%= client.adresse %></span></p><% } %>
+    <% if (client.notes) { %><p class="rounded-xl bg-canvas p-3"><%= client.notes %></p><% } %>
+    <div class="grid grid-cols-2 gap-2 border-t border-line pt-3">
+      <div class="rounded-xl bg-canvas p-3"><p class="text-xs text-muted">Commandes</p><p class="font-display text-xl font-extrabold"><%= stats.nombre %></p></div>
+      <div class="rounded-xl bg-canvas p-3"><p class="text-xs text-muted">Montant total</p><p class="font-display text-xl font-extrabold"><%= formatAmount(stats.total) %></p></div>
+    </div>
+    <form method="post" action="/clients/<%= client.id %>/archiver" class="border-t border-line pt-3">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="text-xs font-semibold text-muted hover:text-danger">Archiver ce client</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="mb-3 text-lg font-bold">Historique des commandes</h2>
+    <% if (!commandes.length) { %>
+      <p class="text-sm text-muted">Aucune commande.</p>
+    <% } else { %>
+      <ul class="flex flex-col divide-y divide-slate-100">
+        <% commandes.forEach((c) => { %>
+          <li><a href="/commandes/<%= c.id %>" class="flex items-center gap-3 py-3 text-sm hover:text-brand">
+            <span class="font-semibold"><%= c.numero %></span>
+            <span class="text-muted"><%= new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(c.createdAt)) %></span>
+            <%- include('../../partials/statut-badge', { statut: c.statut, labels: statutLabels }) %>
+            <strong class="ml-auto"><%= formatAmount(c.total) %></strong>
+          </a></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</div>

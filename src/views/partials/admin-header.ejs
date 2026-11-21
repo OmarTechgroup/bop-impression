@@ -1,0 +1,19 @@
+<header class="mb-6 flex flex-col gap-4">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-sm font-medium text-muted">Administration</p>
+      <h1 class="font-display text-3xl font-extrabold tracking-tight"><%= title %></h1>
+    </div>
+    <% if (locals.action) { %>
+      <a href="<%= action.href %>" class="btn-accent">
+        <%- include('icon', { name: 'plus', cls: 'size-4' }) %><%= action.label %>
+      </a>
+    <% } %>
+  </div>
+  <nav aria-label="Sections de l'administration" class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+    <% (adminSections || []).forEach((s) => { const on = currentPath.startsWith(s.href); %>
+      <a href="<%= s.href %>" class="whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold <%= on ? 'bg-navy text-white' : 'bg-white text-muted shadow-card hover:text-ink' %>" <%- on ? 'aria-current="page"' : '' %>><%= s.label %></a>
+    <% }) %>
+  </nav>
+</header>
+<%- include('flash') %>

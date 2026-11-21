@@ -1,0 +1,313 @@
+<%
+  const P = b.periode;
+  const T = b.total;
+  const A = an ? an.total : null;
+  const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+  // Liens : la section 1 (période) et la section 2 (année) se naviguent indépendamment
+  const lien = (extra) => '?' + new URLSearchParams(clean({ section: section === 'periode' ? '' : section, bilan: P.vue, date: P.estCourante ? '' : P.du, annee: query.annee || '', siteId: query.siteId || '', ...extra })).toString();
+  const detail = (vue) => '/comptabilite?' + new URLSearchParams(clean({ vue, periode: 'perso', du: P.du, au: P.au, siteId: query.siteId || '' })).toString();
+  const exp = (chemin) => chemin + '?' + new URLSearchParams(clean({ periode: 'perso', du: P.du, au: P.au, siteId: query.siteId || '' })).toString();
+  const pct = (m) => (m === null ? '—' : `${String(m).replace('.', ',')} %`);
+  const variation = (v) => (v === null ? null : { txt: `${v > 0 ? '+' : ''}${v} %`, bon: v >= 0 });
+  const vBenef = variation(b.variations.benefice);
+  const vRecettes = variation(b.variations.recettes);
+  const vCharges = variation(b.variations.totalCharges);
+  const partCharges = T.recettes ? Math.min(100, Math.round((T.totalCharges / T.recettes) * 100)) : 0;
+  const tons = [
+    { pastille: 'bg-brand-50 text-brand', barre: 'bg-brand' },
+    { pastille: 'bg-sky-50 text-sky-ink', barre: 'bg-sky' },
+    { pastille: 'bg-accent-50 text-accent-ink', barre: 'bg-accent' },
+    { pastille: 'bg-success-50 text-success', barre: 'bg-success' },
+    { pastille: 'bg-violet-100 text-violet-700', barre: 'bg-violet-500' },
+  ];
+  const moisActifs = !an ? [] : an.lignes.filter((l) => l.recettes || l.totalCharges);
+  const meilleur = moisActifs.reduce((m, l) => (!m || l.benefice > m.benefice ? l : m), null);
+  const moisCourant = new Date().toISOString().slice(0, 7);
+  const libVue = { semaine: 'Semaine', mois: 'Mois', annee: 'Année' };
+  const SECTIONS = [
+    { cle: 'periode', titre: 'Bilan de la période', aide: 'Semaine, mois ou année' },
+    { cle: 'annuel', titre: 'Bilan annuel', aide: 'Évolution et détail mensuel' },
+    { cle: 'comptable', titre: 'Pour le comptable', aide: 'Journal, balance, résultat' },
+  ];
+%>
+
+<!-- En-tête de page -->
+<header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="text-sm font-semibold text-muted">Comptabilité<%= siteNom ? ' · ' + siteNom : '' %></p>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Bilans et résultats</h1>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <% if (sites.length) { %>
+      <form method="get" class="flex items-center gap-2">
+        <% Object.entries(clean({ section: section === 'periode' ? '' : section, bilan: P.vue, date: P.estCourante ? '' : P.du, annee: query.annee || '' })).forEach(([k, v]) => { %><input type="hidden" name="<%= k %>" value="<%= v %>"><% }) %>
+        <label for="siteId" class="sr-only">Site</label>
+        <select id="siteId" name="siteId" data-reload-param="siteId" class="h-11 rounded-xl border bg-white px-3 text-sm font-semibold">
+          <option value="">Tous les sites</option>
+          <% sites.forEach((s) => { %><option value="<%= s.id %>" <%= String(query.siteId) === String(s.id) ? 'selected' : '' %>><%= s.nom %></option><% }) %>
+        </select>
+        <noscript><button class="btn-ghost">Afficher</button></noscript>
+      </form>
+    <% } %>
+  </div>
+</header>
+
+<!-- Trois vues séparées : une seule est affichée -->
+<nav aria-label="Vues de la comptabilité" class="mb-8 grid grid-cols-3 gap-2">
+  <% SECTIONS.forEach((v, i) => { const on = section === v.cle; %>
+    <a href="<%= lien({ section: v.cle === 'periode' ? '' : v.cle }) %>" class="flex min-h-16 items-center gap-3 rounded-2xl p-3 no-underline transition-shadow sm:p-4 <%= on ? 'bg-navy text-white shadow-raised' : 'bg-white text-ink shadow-card hover:shadow-raised' %>" <%- on ? 'aria-current="page"' : '' %>>
+      <span class="hidden size-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold sm:flex <%= on ? 'bg-white/15 text-white' : 'bg-brand-50 text-brand' %>"><%= i + 1 %></span>
+      <span class="min-w-0">
+        <span class="block text-sm leading-tight font-bold sm:text-[15px]"><%= v.titre %></span>
+        <span class="hidden truncate text-xs sm:block <%= on ? 'text-blue-200' : 'text-muted' %>"><%= v.aide %></span>
+      </span>
+    </a>
+  <% }) %>
+</nav>
+
+<% if (section === 'periode') { %>
+<!-- ============ VUE 1 : BILAN DE LA PÉRIODE ============ -->
+<section aria-labelledby="s1-titre">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-1 flex items-center gap-2 text-xs font-bold tracking-widest text-brand uppercase"><%= P.titre %></p>
+      <div class="flex items-center gap-2">
+        <a href="<%= lien({ date: P.precedent }) %>" class="flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-card hover:bg-canvas" aria-label="Période précédente"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %></a>
+        <h2 id="s1-titre" class="font-display text-2xl font-extrabold sm:text-[28px]"><%= P.libelle %></h2>
+        <a href="<%= lien({ date: P.suivant }) %>" class="flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-card hover:bg-canvas" aria-label="Période suivante"><%- include('../../partials/icon', { name: 'next', cls: 'size-4' }) %></a>
+      </div>
+      <% if (!P.estCourante) { %><a href="<%= lien({ date: '' }) %>" class="mt-1 inline-block text-sm font-semibold">Revenir à la période en cours</a><% } %>
+    </div>
+    <nav aria-label="Type de bilan" class="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white p-1.5 shadow-card sm:w-auto">
+      <% Object.keys(vues).forEach((k) => { const on = P.vue === k; %>
+        <a href="<%= lien({ bilan: k, date: '' }) %>" class="flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold no-underline <%= on ? 'bg-navy text-white' : 'text-muted hover:bg-canvas hover:text-ink' %>" <%- on ? 'aria-current="page"' : '' %>><%= libVue[k] %></a>
+      <% }) %>
+    </nav>
+  </div>
+
+  <!-- Indicateurs : quatre cartes de même taille ; le bénéfice se distingue par sa couleur -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="relative flex flex-col gap-2 overflow-hidden rounded-2xl bg-navy p-5 text-white">
+      <div aria-hidden="true" class="pointer-events-none absolute -top-16 -right-12 size-40 rounded-full bg-brand/50 blur-3xl"></div>
+      <div class="relative flex items-center gap-2"><span class="flex size-9 items-center justify-center rounded-xl bg-white/10"><%- include('../../partials/icon', { name: 'chart', cls: 'size-5' }) %></span><p class="text-sm font-semibold text-blue-200">Bénéfice net</p></div>
+      <p class="relative font-display text-2xl font-extrabold whitespace-nowrap <%= T.benefice < 0 ? 'text-red-300' : '' %>"><%= formatAmount(T.benefice) %> <span class="text-xs font-bold text-blue-200">F</span></p>
+      <div class="relative flex flex-wrap items-center gap-1.5 text-xs">
+        <span class="badge bg-white/15 text-white">Marge <%= pct(T.marge) %></span>
+        <% if (vBenef) { %><span class="badge <%= vBenef.bon ? 'bg-success text-white' : 'bg-danger text-white' %>"><%= vBenef.txt %></span><% } %>
+      </div>
+      <div class="relative mt-auto pt-1">
+        <div class="flex h-1.5 overflow-hidden rounded-full bg-success/80" aria-hidden="true"><div class="h-1.5 rounded-full bg-accent" style="width: <%= partCharges %>%"></div></div>
+        <p class="mt-1 text-[11px] text-blue-200">Charges : <%= partCharges %> % des recettes</p>
+      </div>
+    </div>
+    <div class="card flex flex-col gap-2 p-5">
+      <div class="flex items-center gap-2"><span class="flex size-9 items-center justify-center rounded-xl bg-success-50 text-success"><%- include('../../partials/icon', { name: 'cash', cls: 'size-5' }) %></span><p class="text-sm font-semibold text-muted">Recettes</p></div>
+      <p class="font-display text-2xl font-extrabold whitespace-nowrap text-success"><%= formatAmount(T.recettes) %> <span class="text-xs font-bold text-muted">F</span></p>
+      <% if (vRecettes) { %><p class="text-xs font-semibold <%= vRecettes.bon ? 'text-success' : 'text-danger' %>"><%= vRecettes.txt %> <span class="font-normal text-muted">vs période précédente</span></p><% } else { %><p class="text-xs text-muted">Argent encaissé dans les caisses</p><% } %>
+    </div>
+    <div class="card flex flex-col gap-2 p-5">
+      <div class="flex items-center gap-2"><span class="flex size-9 items-center justify-center rounded-xl bg-danger-50 text-danger"><%- include('../../partials/icon', { name: 'money', cls: 'size-5' }) %></span><p class="text-sm font-semibold text-muted">Charges</p></div>
+      <p class="font-display text-2xl font-extrabold whitespace-nowrap text-danger"><%= formatAmount(T.totalCharges) %> <span class="text-xs font-bold text-muted">F</span></p>
+      <dl class="flex flex-col gap-0.5 text-xs">
+        <div class="flex justify-between gap-2"><dt class="text-muted">Salaires</dt><dd class="font-semibold"><%= formatAmount(T.salaires) %></dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-muted">Dépenses + charges</dt><dd class="font-semibold"><%= formatAmount(T.depenses) %></dd></div>
+      </dl>
+    </div>
+    <div class="card flex flex-col gap-2 p-5">
+      <div class="flex items-center gap-2"><span class="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-ink"><%- include('../../partials/icon', { name: 'receipt', cls: 'size-5' }) %></span><p class="text-sm font-semibold text-muted">Activité</p></div>
+      <p class="font-display text-2xl font-extrabold"><%= b.commandes.nombre %> <span class="text-xs font-bold text-muted">commandes</span></p>
+      <dl class="flex flex-col gap-0.5 text-xs">
+        <div class="flex justify-between gap-2"><dt class="text-muted">Montant vendu</dt><dd class="font-semibold"><%= formatAmount(b.commandes.ventes) %></dd></div>
+        <div class="flex justify-between gap-2"><dt class="text-muted">Stock utilisé</dt><dd class="font-semibold"><%= b.stock.qte %> art. · <%= formatAmount(b.stock.valeur) %></dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Par caisse -->
+  <div class="mt-8 mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <h3 class="text-lg font-bold">Recettes par caisse</h3>
+    <p class="text-sm text-muted">Ce que chaque machine a encaissé, ce qu'elle a dépensé et le stock qu'elle a utilisé</p>
+  </div>
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <% b.caisses.forEach((c, i) => { const ton = tons[i % tons.length]; const part = T.recettes ? Math.round((c.recettes / T.recettes) * 100) : 0; %>
+      <article class="card flex flex-col gap-4 p-5">
+        <header class="flex items-center gap-3">
+          <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl <%= ton.pastille %>"><%- include('../../partials/icon', { name: 'cash', cls: 'size-5' }) %></span>
+          <div class="min-w-0 flex-1">
+            <h4 class="leading-snug font-bold"><%= c.libelle %></h4>
+            <p class="text-xs text-muted"><%= c.code %><%= sites.length && c.site ? ' · ' + c.site : '' %></p>
+          </div>
+          <span class="text-right"><span class="block font-display text-lg leading-none font-extrabold"><%= part %> %</span><span class="text-[11px] text-muted">des recettes</span></span>
+        </header>
+        <div>
+          <p class="font-display text-[26px] leading-tight font-extrabold whitespace-nowrap"><%= formatAmount(c.recettes) %> <span class="text-xs font-bold text-muted">F encaissés</span></p>
+          <div class="mt-2 h-2 rounded-full bg-canvas" aria-hidden="true"><div class="h-2 rounded-full <%= ton.barre %>" style="width: <%= part %>%"></div></div>
+        </div>
+        <dl class="grid grid-cols-3 gap-2 border-t border-line pt-3 text-xs">
+          <div><dt class="flex items-center gap-1 text-muted"><%- include('../../partials/icon', { name: 'money', cls: 'size-3.5' }) %>Dépenses</dt><dd class="mt-0.5 text-sm font-bold <%= c.depenses ? 'text-danger' : '' %>"><%= formatAmount(c.depenses) %></dd></div>
+          <div><dt class="flex items-center gap-1 text-muted"><%- include('../../partials/icon', { name: 'box', cls: 'size-3.5' }) %>Stock</dt><dd class="mt-0.5 text-sm font-bold"><%= c.stockQte %> art.</dd><dd class="text-muted"><%= formatAmount(c.stockValeur) %> F</dd></div>
+          <div><dt class="flex items-center gap-1 text-muted"><%- include('../../partials/icon', { name: 'receipt', cls: 'size-3.5' }) %>Commandes</dt><dd class="mt-0.5 text-sm font-bold"><%= c.commandes %></dd><dd class="text-muted"><%= formatAmount(c.ventes) %> F</dd></div>
+        </dl>
+        <p class="flex items-center justify-between rounded-xl bg-canvas px-3 py-2 text-sm"><span class="text-muted">Net de la caisse</span><strong class="<%= c.net < 0 ? 'text-danger' : 'text-ink' %>"><%= formatFCFA(c.net) %></strong></p>
+      </article>
+    <% }) %>
+    <article class="flex flex-col gap-4 rounded-2xl bg-white p-5 ring-1 ring-red-100 ring-inset">
+      <header class="flex items-center gap-3">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-danger-50 text-danger"><%- include('../../partials/icon', { name: 'file', cls: 'size-5' }) %></span>
+        <div class="min-w-0 flex-1"><h4 class="font-bold">Charges hors caisse</h4><p class="text-xs text-muted">Payées par virement ou banque</p></div>
+      </header>
+      <p class="font-display text-[26px] leading-tight font-extrabold whitespace-nowrap text-danger"><%= formatAmount(b.horsCaisse.total) %> <span class="text-xs font-bold text-muted">F</span></p>
+      <ul class="flex flex-col gap-2 border-t border-line pt-3 text-sm">
+        <% if (!b.horsCaisse.parCategorie.length) { %><li class="text-muted">Aucune sur la période.</li><% } %>
+        <% b.horsCaisse.parCategorie.slice(0, 5).forEach((x) => { %><li class="flex justify-between gap-2"><span class="min-w-0 truncate text-muted"><%= x.nom %></span><strong class="whitespace-nowrap"><%= formatAmount(x.montant) %></strong></li><% }) %>
+      </ul>
+    </article>
+  </div>
+</section>
+<% } %>
+
+<% if (section === 'annuel') { %>
+<!-- ============ VUE 2 : BILAN ANNUEL ============ -->
+<section aria-labelledby="s2-titre">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-1 flex items-center gap-2 text-xs font-bold tracking-widest text-brand uppercase">Bilan annuel</p>
+      <div class="flex items-center gap-2">
+        <a href="<%= lien({ annee: annee - 1 }) %>" class="flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-card hover:bg-canvas" aria-label="Année précédente"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %></a>
+        <h2 id="s2-titre" class="scroll-mt-6 font-display text-2xl font-extrabold sm:text-[28px]">Année <%= annee %></h2>
+        <a href="<%= lien({ annee: annee + 1 }) %>" class="flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-card hover:bg-canvas" aria-label="Année suivante"><%- include('../../partials/icon', { name: 'next', cls: 'size-4' }) %></a>
+      </div>
+    </div>
+    <p class="max-w-md text-sm text-muted">Évolution mois par mois des recettes, des charges et du bénéfice.</p>
+  </div>
+
+  <!-- Chiffres de l'année : une seule bande -->
+  <dl class="mb-4 grid grid-cols-2 overflow-hidden rounded-2xl bg-white shadow-card lg:grid-cols-5">
+    <% [
+      ['Recettes', formatAmount(A.recettes) + ' F', 'text-success'],
+      ['Charges', formatAmount(A.totalCharges) + ' F', 'text-danger'],
+      ['Bénéfice net', formatAmount(A.benefice) + ' F', A.benefice < 0 ? 'text-danger' : 'text-ink'],
+      ['Marge', pct(A.marge), 'text-ink'],
+      ['Meilleur mois', meilleur ? meilleur.label.charAt(0).toUpperCase() + meilleur.label.slice(1) : '—', 'text-brand'],
+    ].forEach(([l, v, ton], i) => { %>
+      <div class="flex flex-col gap-1 border-line p-4 <%= i % 2 ? 'border-l' : '' %> <%= i > 1 ? 'border-t lg:border-t-0' : '' %> lg:border-l lg:first:border-l-0 <%= i === 4 ? 'col-span-2 lg:col-span-1' : '' %>">
+        <dt class="text-xs font-semibold text-muted"><%= l %></dt>
+        <dd class="font-display text-xl font-extrabold whitespace-nowrap <%= ton %>"><%= v %></dd>
+      </div>
+    <% }) %>
+  </dl>
+
+  <div class="card mb-4">
+    <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+      <h3 class="text-lg font-bold">Évolution annuelle</h3>
+      <p class="text-xs text-muted">Survolez une colonne pour le détail du mois</p>
+    </div>
+    <%- include('../../partials/chart-evolution', {
+      points: an.lignes.map((l) => ({ label: l.label.charAt(0).toUpperCase() + l.label.slice(1), labelCourt: l.labelCourt, ventes: l.recettes, depenses: l.totalCharges, benefice: l.benefice })),
+      legende: { ventes: 'Recettes', depenses: 'Charges + dépenses', benefice: 'Bénéfice' },
+      ariaLabel: `Recettes, charges et bénéfice par mois en ${annee}`,
+    }) %>
+  </div>
+
+  <div class="overflow-hidden rounded-2xl bg-white shadow-card">
+    <h3 class="px-5 pt-5 pb-3 text-lg font-bold">Détail mensuel</h3>
+    <!-- Téléphone : une carte par mois actif -->
+    <ul class="flex flex-col divide-y divide-line md:hidden">
+      <% if (!moisActifs.length) { %><li class="px-5 py-4 text-sm text-muted">Aucune activité cette année.</li><% } %>
+      <% moisActifs.forEach((l) => { %>
+        <li class="px-5 py-3.5 text-sm <%= l.cle === moisCourant ? 'bg-brand-50/60' : '' %>">
+          <div class="flex items-baseline justify-between gap-2">
+            <p class="font-bold capitalize"><%= l.label %></p>
+            <p class="font-bold <%= l.benefice >= 0 ? 'text-ink' : 'text-danger' %>"><%= formatAmount(l.benefice) %> <span class="text-xs font-semibold text-muted"><%= pct(l.marge) %></span></p>
+          </div>
+          <dl class="mt-1.5 grid grid-cols-3 gap-2 text-xs">
+            <div class="tile p-2"><dt class="text-muted">Recettes</dt><dd class="font-bold text-success"><%= formatAmount(l.recettes) %></dd></div>
+            <div class="tile p-2"><dt class="text-muted">Salaires</dt><dd class="font-bold"><%= formatAmount(l.salaires) %></dd></div>
+            <div class="tile p-2"><dt class="text-muted">Dép. + charges</dt><dd class="font-bold"><%= formatAmount(l.depenses) %></dd></div>
+          </dl>
+        </li>
+      <% }) %>
+      <li class="bg-navy px-5 py-3.5 text-sm text-white">
+        <div class="flex justify-between font-bold"><span>Total <%= annee %></span><span><%= formatAmount(A.benefice) %> F · <%= pct(A.marge) %></span></div>
+        <p class="mt-1 text-xs text-blue-200">Recettes <%= formatAmount(A.recettes) %> · charges <%= formatAmount(A.totalCharges) %> (salaires <%= formatAmount(A.salaires) %>)</p>
+      </li>
+    </ul>
+    <div class="hidden overflow-x-auto md:block">
+      <table class="w-full min-w-[760px] text-sm">
+        <thead>
+          <tr class="bg-canvas text-left text-xs text-muted">
+            <th class="px-5 py-2.5">Mois</th>
+            <th class="px-3 py-2.5 text-right">Recettes</th>
+            <th class="px-3 py-2.5 text-right">Salaires</th>
+            <th class="px-3 py-2.5 text-right">Dépenses + charges</th>
+            <th class="px-3 py-2.5 text-right">Total charges</th>
+            <th class="px-3 py-2.5 text-right">Bénéfice net</th>
+            <th class="px-5 py-2.5 text-right">Marge</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% an.lignes.forEach((l) => { const vide = !l.recettes && !l.totalCharges; const courant = l.cle === moisCourant; %>
+            <tr class="border-b border-line last:border-0 <%= vide ? 'text-slate-400' : '' %> <%= courant ? 'bg-brand-50/60' : '' %>">
+              <td class="px-5 py-3 capitalize <%= vide ? '' : 'font-semibold' %>"><%= l.label %><% if (courant) { %> <span class="badge ml-1 bg-brand text-white normal-case">en cours</span><% } %><% if (meilleur && l.cle === meilleur.cle && moisActifs.length > 1) { %> <span class="badge ml-1 bg-success-50 text-success normal-case">meilleur</span><% } %></td>
+              <td class="px-3 py-3 text-right <%= l.recettes ? 'font-semibold text-success' : '' %>"><%= l.recettes ? formatAmount(l.recettes) : '—' %></td>
+              <td class="px-3 py-3 text-right"><%= l.salaires ? formatAmount(l.salaires) : '—' %></td>
+              <td class="px-3 py-3 text-right"><%= l.depenses ? formatAmount(l.depenses) : '—' %></td>
+              <td class="px-3 py-3 text-right <%= l.totalCharges ? 'text-danger' : '' %>"><%= l.totalCharges ? formatAmount(l.totalCharges) : '—' %></td>
+              <td class="px-3 py-3 text-right font-bold <%= vide ? '' : l.benefice >= 0 ? 'text-ink' : 'text-danger' %>"><%= vide ? '—' : formatAmount(l.benefice) %></td>
+              <td class="px-5 py-3 text-right"><%= vide ? '—' : pct(l.marge) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+        <tfoot>
+          <tr class="bg-navy font-bold text-white">
+            <td class="px-5 py-3.5">Total <%= annee %></td>
+            <td class="px-3 py-3.5 text-right"><%= formatAmount(A.recettes) %></td>
+            <td class="px-3 py-3.5 text-right"><%= formatAmount(A.salaires) %></td>
+            <td class="px-3 py-3.5 text-right"><%= formatAmount(A.depenses) %></td>
+            <td class="px-3 py-3.5 text-right"><%= formatAmount(A.totalCharges) %></td>
+            <td class="px-3 py-3.5 text-right"><%= formatAmount(A.benefice) %></td>
+            <td class="px-5 py-3.5 text-right"><%= pct(A.marge) %></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="px-5 py-3 text-xs text-muted">Recettes = argent encaissé dans les caisses (remboursements déduits). Le stock utilisé est indiqué pour suivi : ses achats figurent déjà dans les dépenses.</p>
+  </div>
+</section>
+
+<% } %>
+
+<% if (section === 'comptable') { %>
+<!-- ============ VUE 3 : POUR LE COMPTABLE ============ -->
+<section id="comptable" aria-labelledby="s3-periode">
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-1 flex items-center gap-2 text-xs font-bold tracking-widest text-brand uppercase">Période des documents · <%= P.titre.toLowerCase() %></p>
+      <div class="flex items-center gap-2">
+        <a href="<%= lien({ date: P.precedent }) %>" class="flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-card hover:bg-canvas" aria-label="Période précédente"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %></a>
+        <h2 id="s3-periode" class="font-display text-2xl font-extrabold sm:text-[28px]"><%= P.libelle %></h2>
+        <a href="<%= lien({ date: P.suivant }) %>" class="flex size-10 items-center justify-center rounded-xl bg-white text-ink shadow-card hover:bg-canvas" aria-label="Période suivante"><%- include('../../partials/icon', { name: 'next', cls: 'size-4' }) %></a>
+      </div>
+      <% if (!P.estCourante) { %><a href="<%= lien({ date: '' }) %>" class="mt-1 inline-block text-sm font-semibold">Revenir à la période en cours</a><% } %>
+    </div>
+    <nav aria-label="Type de bilan" class="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white p-1.5 shadow-card sm:w-auto">
+      <% Object.keys(vues).forEach((k) => { const on = P.vue === k; %>
+        <a href="<%= lien({ bilan: k, date: '' }) %>" class="flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-bold no-underline <%= on ? 'bg-navy text-white' : 'text-muted hover:bg-canvas hover:text-ink' %>" <%- on ? 'aria-current="page"' : '' %>><%= libVue[k] %></a>
+      <% }) %>
+    </nav>
+  </div>
+
+  <h3 class="text-lg font-bold">Documents comptables</h3>
+  <p class="mb-4 text-sm text-muted">Comptabilité en partie double (plan SYSCOHADA simplifié) sur la période choisie : <%= P.libelle %>.</p>
+  <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <% [['resultat', 'Compte de résultat', 'chart'], ['tresorerie', 'Trésorerie', 'cash'], ['balance', 'Balance', 'table'], ['journal', 'Journal', 'receipt']].forEach(([v, l, ic]) => { %>
+      <a href="<%= detail(v) %>" class="card flex min-h-16 items-center gap-3 p-4 font-semibold text-ink no-underline transition-shadow hover:shadow-raised"><span class="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand"><%- include('../../partials/icon', { name: ic, cls: 'size-5' }) %></span><%= l %></a>
+    <% }) %>
+  </div>
+  <div class="mt-4 flex flex-wrap gap-2">
+    <a href="<%= exp('/comptabilite/resultat.pdf') %>" target="_blank" rel="noopener" class="btn-ghost"><%- include('../../partials/icon', { name: 'download', cls: 'size-4' }) %>Compte de résultat (PDF)</a>
+    <a href="<%= exp('/comptabilite/journal.csv') %>" class="btn-ghost"><%- include('../../partials/icon', { name: 'download', cls: 'size-4' }) %>Journal (CSV)</a>
+    <a href="<%= exp('/comptabilite/balance.csv') %>" class="btn-ghost"><%- include('../../partials/icon', { name: 'download', cls: 'size-4' }) %>Balance (CSV)</a>
+  </div>
+</section>
+<% } %>

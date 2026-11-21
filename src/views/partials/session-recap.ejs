@@ -1,0 +1,52 @@
+<%#  Récapitulatif d'une session (détail écran et ticket). Paramètres : session, calc, typeLabels, coupures, compact %>
+<%
+  const dt = (d) => d ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(d)) : '—';
+  const encaisse = session.recapModes || calc.encaisse;
+  const theorique = session.theoriqueEspeces ?? calc.especesTheoriques;
+  const lignesComptage = (detail) => coupures.filter((c) => detail && detail[c.key]).map((c) => ({ ...c, q: detail[c.key] }));
+%>
+<dl class="recap-grid">
+  <dt>Caisse</dt><dd><%= session.caisse.libelle %> (<%= session.caisse.code %>)</dd>
+  <dt>Site</dt><dd><%= session.site.nom %></dd>
+  <dt>Caissier</dt><dd><%= session.caissier.prenom %> <%= session.caissier.nom %></dd>
+  <dt>Ouverture</dt><dd><%= dt(session.ouvertLe) %></dd>
+  <dt>Clôture</dt><dd><%= dt(session.clotureLe) %></dd>
+</dl>
+
+<h3>Espèces</h3>
+<dl class="recap-grid">
+  <dt>Fond initial</dt><dd><%= formatAmount(session.fondInitial) %></dd>
+  <dt>Entrées espèces</dt><dd>+ <%= formatAmount(calc.entrees.especes) %></dd>
+  <dt>Sorties espèces</dt><dd>− <%= formatAmount(calc.sorties.especes) %></dd>
+  <dt><strong>Théorique</strong></dt><dd><strong><%= formatAmount(theorique) %></strong></dd>
+  <% if (session.reelEspeces !== null && session.reelEspeces !== undefined) { %>
+    <dt><strong>Compté</strong></dt><dd><strong><%= formatAmount(session.reelEspeces) %></strong></dd>
+    <dt><strong>Écart</strong></dt><dd><strong><%= session.ecart > 0 ? '+' : '' %><%= formatAmount(session.ecart) %></strong></dd>
+    <dt>Fond laissé</dt><dd><%= formatAmount(session.fondLaisse) %></dd>
+  <% } %>
+</dl>
+<% if (session.justification) { %><p class="recap-note">Justification : <%= session.justification %></p><% } %>
+
+<h3>Encaissé par mode</h3>
+<dl class="recap-grid">
+  <% if (!encaisse.length) { %><dt>Aucun encaissement</dt><dd>0</dd><% } %>
+  <% encaisse.forEach((e) => { %><dt><%= e.libelle %> (<%= e.nombre %>)</dt><dd><%= formatAmount(e.montant) %></dd><% }) %>
+  <dt><strong>Total</strong></dt><dd><strong><%= formatAmount(encaisse.reduce((s, e) => s + e.montant, 0)) %></strong></dd>
+</dl>
+
+<% [['Comptage à l\'ouverture', session.comptageOuverture], ['Comptage à la clôture', session.comptageCloture]].forEach(([titre, detail]) => { const l = lignesComptage(detail); if (!l.length) return; %>
+  <h3><%= titre %></h3>
+  <dl class="recap-grid">
+    <% l.forEach((c) => { %><dt><%= c.q %> × <%= c.label %> (<%= c.type %>)</dt><dd><%= formatAmount(c.q * c.valeur) %></dd><% }) %>
+  </dl>
+<% }) %>
+
+<% if (!locals.compact) { %>
+  <h3>Mouvements (<%= calc.mouvements.length %>)</h3>
+  <dl class="recap-grid">
+    <% calc.mouvements.slice().reverse().forEach((m) => { %>
+      <dt><%= new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(m.createdAt)) %> <%= typeLabels[m.type] %> · <%= m.mode.libelle %><%= m.motif ? ' · ' + m.motif : '' %><%= m.annule ? ' (annulé)' : '' %></dt>
+      <dd><%= m.sens > 0 ? '+' : '−' %><%= formatAmount(m.montant) %></dd>
+    <% }) %>
+  </dl>
+<% } %>

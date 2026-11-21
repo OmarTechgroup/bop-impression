@@ -1,0 +1,44 @@
+<%
+  // Menu principal. `sprint` = sprint de livraison prévu (lien désactivé d'ici là).
+  const navGroups = [
+    { label: 'Opérations', items: [
+      { href: '/', label: 'Tableau de bord', icon: 'dashboard', perms: ['dashboard.view'] },
+      { href: '/caisse', label: 'Ma caisse', icon: 'cash', perms: ['caisse.operate'] },
+      { href: '/caisse/semaine', label: 'Rapport de la semaine', icon: 'chart', perms: ['caisse.operate'] },
+      { href: '/commandes', label: 'Commandes', icon: 'receipt', perms: ['commandes.manage'] },
+      { href: '/documents', label: 'Devis & factures', icon: 'file', perms: ['commandes.manage'] },
+      { href: '/clients', label: 'Clients', icon: 'users', perms: ['clients.manage'] },
+      { href: '/depenses', label: 'Dépenses', icon: 'money', perms: ['depenses.manage'] },
+    ]},
+    { label: 'Catalogue', items: [
+      { href: '/catalogue', label: 'Prestations & prix', icon: 'tag', perms: ['catalogue.view'] },
+      { href: '/stock', label: 'Stock & dépôts', icon: 'box', perms: ['stock.view'] },
+    ]},
+    { label: 'Pilotage', items: [
+      { href: '/rapports', label: 'Rapports', icon: 'chart', perms: ['rapports.view'] },
+      { href: '/comptabilite', label: 'Comptabilité', icon: 'table', perms: ['compta.view'] },
+      { href: '/admin', label: 'Administration', icon: 'gear', perms: ['users.manage', 'sites.manage', 'caisses.manage', 'audit.view'] },
+    ]},
+  ];
+  // Retire les liens que l'utilisateur n'a pas le droit d'ouvrir, puis les groupes vides.
+  navGroups.forEach((g) => { g.items = g.items.filter((i) => !i.perms || i.perms.some((p) => can(p))); });
+%>
+<% const liste = locals.variant === 'liste'; %>
+<% navGroups.filter((g) => g.items.length).forEach((group) => { %>
+  <div class="flex flex-col <%= liste ? 'gap-0 overflow-hidden rounded-2xl bg-white shadow-card' : 'gap-0.5' %>">
+    <div class="<%= liste ? 'px-4 pt-3 pb-1 text-muted' : 'px-3 pb-1.5 text-slate-400' %> text-[11px] font-bold uppercase tracking-wider"><%= group.label %></div>
+    <% group.items.forEach((item) => {
+         const active = item.href === '/' ? currentPath === '/' : item.href === '/caisse' ? currentPath === '/caisse' || /^\/caisse\/(mouvement|cloture|ouvrir)/.test(currentPath) : currentPath.startsWith(item.href);
+         if (liste) { %>
+      <a href="<%= item.href %>" class="flex min-h-14 items-center gap-3 border-t border-slate-100 px-4 text-[15px] font-semibold text-ink first-of-type:border-t-0 hover:bg-canvas">
+        <span class="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand"><%- include('icon', { name: item.icon, cls: 'size-5' }) %></span>
+        <span class="flex-1"><%= item.label %></span>
+        <%- include('icon', { name: 'next', cls: 'size-4 text-slate-400' }) %>
+      </a>
+    <% } else { %>
+      <a href="<%= item.href %>" class="nav-link <%= active ? 'nav-link-active' : '' %>" <%- active ? 'aria-current="page"' : '' %>>
+        <%- include('icon', { name: item.icon, cls: 'size-5' }) %><%= item.label %>
+      </a>
+    <% } }) %>
+  </div>
+<% }) %>

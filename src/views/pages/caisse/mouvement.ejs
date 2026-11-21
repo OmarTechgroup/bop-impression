@@ -1,0 +1,43 @@
+<% const err = form.error || ''; %>
+<header class="mb-5 hidden lg:block">
+  <a href="/caisse" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %><%= session.caisse.libelle %></a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Nouveau mouvement</h1>
+</header>
+<%- include('../../partials/flash') %>
+<form id="nouveau-mouvement" method="post" action="/caisse/mouvements" data-mouvement-form class="mx-auto flex max-w-xl flex-col gap-4" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <section class="flex flex-col gap-4 rounded-[20px] bg-white p-4 sm:p-6">
+    <fieldset>
+      <legend class="mb-2 text-sm font-semibold">Type de mouvement</legend>
+      <div class="grid grid-cols-2 gap-2">
+        <% [['ENCAISSEMENT', 'Encaissement libre', 'bg-brand-50 text-brand'], ['DEPENSE', 'Dépense', 'bg-accent-50 text-accent-ink'], ['APPORT', 'Apport', 'bg-success-50 text-success'], ['RETRAIT', 'Versement', 'bg-slate-100 text-ink']].forEach(([v, l, tone]) => { const on = (form.type || 'DEPENSE') === v; %>
+          <label class="flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 px-2 text-center text-sm font-bold has-checked:border-brand <%= on ? 'border-brand' : 'border-transparent' %> <%= tone %>">
+            <input type="radio" name="type" value="<%= v %>" class="sr-only" <%= on ? 'checked' : '' %>><%= l %>
+          </label>
+        <% }) %>
+      </div>
+    </fieldset>
+    <div class="flex flex-col gap-1">
+      <label for="f-montant" class="text-xs font-semibold text-muted">Montant (FCFA)</label>
+      <input id="f-montant" name="montant" value="<%= form.montant || '' %>" inputmode="numeric" required autocomplete="off"
+        class="h-14 rounded-2xl border-2 px-3.5 font-display text-2xl font-extrabold <%= err === 'montant' ? 'border-danger' : 'border-brand' %>">
+      <% if (err === 'montant') { %><span class="text-xs font-medium text-danger">Montant invalide</span><% } %>
+    </div>
+    <div data-mode-field class="flex flex-col gap-1">
+      <label for="f-mode" class="text-xs font-semibold text-muted">Mode de paiement</label>
+      <select id="f-mode" name="modePaiementId" class="h-12 rounded-xl border border-slate-300 bg-white px-3 text-base">
+        <% modes.forEach((m) => { %><option value="<%= m.id %>" <%= String(form.modePaiementId) === String(m.id) ? 'selected' : '' %>><%= m.libelle %></option><% }) %>
+      </select>
+    </div>
+    <div class="flex flex-col gap-1">
+      <label for="f-motif" class="text-xs font-semibold text-muted" data-motif-label>Motif</label>
+      <input id="f-motif" name="motif" value="<%= form.motif || '' %>" maxlength="255" class="h-12 rounded-xl border bg-white px-3 text-base <%= err === 'motif' ? 'border-danger' : 'border-slate-300' %>" placeholder="Ex. transport, versement de la semaine…">
+    </div>
+    <%- include('../../partials/field', { name: 'reference', label: 'Référence (facultatif)', value: form.reference, placeholder: 'N° de transaction, de reçu…' }) %>
+    <p class="text-xs text-muted">Une dépense rapide est classée « Divers ». Pour choisir la catégorie et joindre le reçu : <a href="/depenses/nouvelle" class="font-semibold">dépense détaillée</a>. Les paiements de commande se font depuis la <a href="/commandes?paiement=reste" class="font-semibold">commande</a>.</p>
+  </section>
+  <div class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(11,31,68,.06)] lg:static lg:rounded-2xl lg:border lg:shadow-none">
+    <button type="submit" class="btn-primary h-13 w-full text-base">Enregistrer</button>
+  </div>
+</form>
+<script src="/js/caisse.js?v=<%= assetV %>" defer></script>

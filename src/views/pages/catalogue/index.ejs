@@ -1,0 +1,87 @@
+<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="text-sm font-medium text-muted">Prix de base, modifiables à la vente</p>
+    <h1 class="font-display text-3xl font-extrabold tracking-tight">Catalogue</h1>
+  </div>
+  <% if (manage) { %>
+    <div class="flex flex-wrap gap-2">
+      <a href="/catalogue/categories" class="btn-ghost">Catégories</a>
+      <a href="/catalogue/prestations/nouvelle<%= filters.categorie ? '?categorie=' + filters.categorie : '' %>" class="btn-accent">
+        <%- include('../../partials/icon', { name: 'plus', cls: 'size-4' }) %>Nouvelle prestation
+      </a>
+    </div>
+  <% } %>
+</header>
+<%- include('../../partials/flash') %>
+<%- include('../../partials/kpis', { kpis: [
+  { label: 'Prestations actives', value: kpi.prestations.toLocaleString('fr-FR'), note: `${kpi.nbCategories} catégorie(s)`, icon: 'tag', tone: 'brand' },
+  { label: 'Tarifs (formats)', value: kpi.tarifs.toLocaleString('fr-FR'), note: 'prix client et revendeur', icon: 'money', tone: 'sky' },
+  { label: 'Au m²', value: kpi.auM2.toLocaleString('fr-FR'), note: 'prix calculé à la surface', icon: 'box', tone: 'success' },
+  { label: 'Sans coût de revient', value: kpi.sansCout.toLocaleString('fr-FR'), note: kpi.sansCout ? 'marge non calculable' : 'tous renseignés', icon: 'bell', tone: kpi.sansCout ? 'accent' : 'muted' },
+] }) %>
+
+<form method="get" class="mb-5 flex flex-col gap-3">
+  <div class="flex gap-2">
+    <label class="sr-only" for="q">Rechercher</label>
+    <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Flyers, sac GM, référence…" class="h-12 flex-1 rounded-xl border border-slate-300 bg-white px-4 text-base">
+    <% if (filters.categorie) { %><input type="hidden" name="categorie" value="<%= filters.categorie %>"><% } %>
+    <button class="btn-primary h-12" type="submit">Chercher</button>
+  </div>
+  <nav aria-label="Catégories" class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <a href="/catalogue<%= filters.q ? '?q=' + encodeURIComponent(filters.q) : '' %>" class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold <%= !filters.categorie ? 'bg-navy text-white' : 'bg-white text-muted shadow-card hover:text-ink' %>">Tout</a>
+    <% categories.forEach((c) => { const on = String(filters.categorie) === String(c.id); %>
+      <a href="?categorie=<%= c.id %><%= filters.q ? '&q=' + encodeURIComponent(filters.q) : '' %>" class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold <%= on ? 'bg-navy text-white' : 'bg-white text-muted shadow-card hover:text-ink' %> <%= c.actif ? '' : 'line-through opacity-60' %>"><%= c.nom %></a>
+    <% }) %>
+  </nav>
+  <% if (manage) { %>
+    <label class="flex items-center gap-2 text-sm text-muted">
+      <input type="checkbox" name="inactifs" value="1" <%= filters.inactifs ? 'checked' : '' %> class="size-4 accent-brand" data-autosubmit> Afficher aussi les prestations et variantes désactivées
+    </label>
+  <% } %>
+</form>
+
+<% if (!groupes.length) { %>
+  <div class="vide"><span aria-hidden="true" class="flex size-14 items-center justify-center rounded-2xl bg-canvas text-slate-400"><%- include('../../partials/icon', { name: 'inbox', cls: 'size-7' }) %></span><p class="max-w-sm text-sm">Aucune prestation ne correspond à « <%= filters.q %> ».</p></div>
+<% } %>
+
+<% groupes.forEach((g) => { %>
+  <section class="mb-8">
+    <h2 class="mb-3 font-display text-xl font-extrabold"><%= g.categorie.nom %></h2>
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <% g.produits.forEach((p) => { %>
+        <article id="produit-<%= p.id %>" class="card flex flex-col gap-3 p-5 <%= p.actif ? '' : 'opacity-60' %>">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-bold"><%= p.nom %></h3>
+              <div class="mt-1 flex flex-wrap gap-1.5">
+                <span class="badge <%= p.modeTarif === 'M2' ? 'bg-accent-50 text-accent-ink' : 'bg-brand-50 text-brand' %>"><%= modeLabels[p.modeTarif] %><%= p.modeTarif === 'LOT' && p.quantiteLot ? ' de ' + p.quantiteLot : '' %></span>
+                <% if (p.suiviStock) { %><span class="badge bg-sky-50 text-sky-ink">Article stocké</span><% } %>
+                <% if (!p.actif) { %><span class="badge bg-slate-100 text-slate-600">Désactivée</span><% } %>
+              </div>
+            </div>
+            <% if (manage) { %><a href="/catalogue/prestations/<%= p.id %>" class="shrink-0 text-sm font-semibold">Modifier</a><% } %>
+          </div>
+          <table class="w-full text-sm">
+            <thead><tr class="text-left text-xs text-muted"><th class="py-1 font-semibold">Variante</th><th class="py-1 text-right font-semibold">Client</th><th class="py-1 text-right font-semibold">Revendeur</th></tr></thead>
+            <tbody>
+              <% p.variantes.forEach((v) => { %>
+                <tr class="border-t border-slate-100 <%= v.actif ? '' : 'opacity-50 line-through' %>">
+                  <td class="py-1.5"><%= v.libelle %><div class="font-mono text-[10px] text-muted"><%= v.reference %></div></td>
+                  <td class="py-1.5 text-right font-semibold"><%= formatAmount(v.prixClient) %></td>
+                  <td class="py-1.5 text-right text-muted"><%= v.prixRevendeur === null ? '=' : formatAmount(v.prixRevendeur) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+          <p class="text-xs text-muted">Prix par <%= p.unite %></p>
+          <% if (p.options.length) { %>
+            <div class="flex flex-wrap gap-1.5">
+              <% p.options.forEach((o) => { %><span class="badge bg-canvas text-ink">+ <%= o.libelle %> <%= formatAmount(o.supplementClient) %></span><% }) %>
+            </div>
+          <% } %>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+<% }) %>
+<script src="/js/rows.js?v=<%= assetV %>" defer></script>

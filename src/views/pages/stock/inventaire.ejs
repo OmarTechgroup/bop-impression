@@ -1,0 +1,31 @@
+<%- include('../../partials/stock-header', { title: 'Inventaire' }) %>
+
+<% if (!depot) { %>
+  <div class="card text-muted">Aucun dépôt accessible.</div>
+<% } else { %>
+  <form method="post" action="/stock/inventaire" class="flex max-w-3xl flex-col gap-5" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <section class="card flex flex-col gap-3">
+      <%- include('../../partials/depot-select', { depots, depot }) %>
+      <p class="text-sm text-muted">Comptez chaque article et saisissez la quantité réellement présente. Une ligne vide n'est pas modifiée. Les écarts sont ajustés automatiquement et tracés.</p>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl bg-white shadow-card">
+      <table class="w-full text-sm">
+        <thead><tr class="border-b border-line text-left text-xs text-muted"><th class="px-4 py-3 font-semibold">Article</th><th class="px-4 py-3 text-right font-semibold">Théorique</th><th class="px-4 py-3 font-semibold">Compté</th></tr></thead>
+        <tbody>
+          <% lignes.forEach((l) => { %>
+            <tr class="border-b border-slate-100 last:border-0">
+              <td class="px-4 py-3 font-semibold"><label for="c-<%= l.variante.id %>"><%= l.libelle %></label></td>
+              <td class="px-4 py-3 text-right text-muted"><%= l.quantite %></td>
+              <td class="px-4 py-3"><input id="c-<%= l.variante.id %>" name="comptes[v<%= l.variante.id %>]" inputmode="numeric" class="h-11 w-28 rounded-lg border border-slate-300 px-3 text-right"></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </section>
+    <%- include('../../partials/field', { name: 'commentaire', label: 'Commentaire (facultatif)' }) %>
+    <button type="submit" class="btn-primary h-12 self-start px-6 text-base">Valider l'inventaire</button>
+  </form>
+<% } %>
+<script src="/js/rows.js?v=<%= assetV %>" defer></script>

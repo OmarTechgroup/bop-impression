@@ -1,0 +1,34 @@
+<%- include('../../partials/stock-header', { title: 'Transferts', actions: manage ? '<a href="/stock/transferts/nouveau" class="btn-primary">⇄ Nouveau transfert</a>' : '' }) %>
+
+<% if (!transferts.length) { %>
+  <div class="vide"><span aria-hidden="true" class="flex size-14 items-center justify-center rounded-2xl bg-canvas text-slate-400"><%- include('../../partials/icon', { name: 'inbox', cls: 'size-7' }) %></span><p class="max-w-sm text-sm">Aucun transfert.</p></div>
+<% } %>
+<div class="flex flex-col gap-3">
+  <% const dt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' });
+     transferts.forEach((t) => {
+       const st = { EN_COURS: ['En route', 'bg-sky-50 text-sky-ink'], RECU: ['Reçu', 'bg-success-50 text-success'], ANNULE: ['Annulé', 'bg-slate-100 text-slate-600'] }[t.statut]; %>
+    <article class="card flex flex-col gap-3 p-5">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="font-bold">#<%= t.id %></span>
+        <span class="badge <%= st[1] %>"><%= st[0] %></span>
+        <span class="text-sm"><strong><%= t.source.site.nom %> · <%= t.source.nom %></strong> → <strong><%= t.destination.site.nom %> · <%= t.destination.nom %></strong></span>
+        <span class="ml-auto text-xs text-muted"><%= dt.format(new Date(t.createdAt)) %> · <%= t.user.prenom %> <%= t.user.nom %></span>
+      </div>
+      <ul class="flex flex-wrap gap-2 text-sm">
+        <% t.lignes.forEach((l) => { %><li class="rounded-lg bg-canvas px-3 py-1"><strong><%= l.quantite %></strong> × <%= variantes.get(l.varianteId) || 'Article #' + l.varianteId %></li><% }) %>
+      </ul>
+      <% if (t.motif) { %><p class="text-sm text-muted"><%= t.motif %></p><% } %>
+      <% if (t.statut === 'EN_COURS' && manage) { %>
+        <div class="flex flex-wrap gap-2">
+          <% if (accessibles.has(t.depotDestId)) { %>
+            <form method="post" action="/stock/transferts/<%= t.id %>/recevoir"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn-primary">Confirmer la réception</button></form>
+          <% } %>
+          <% if (accessibles.has(t.depotSourceId)) { %>
+            <form method="post" action="/stock/transferts/<%= t.id %>/annuler"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn-ghost">Annuler l'envoi</button></form>
+          <% } %>
+        </div>
+      <% } %>
+    </article>
+  <% }) %>
+</div>
+<%- include('../../partials/pagination', { pagination, params: {}, libelle: 'transferts' }) %>

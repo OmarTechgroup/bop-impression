@@ -1,0 +1,49 @@
+<% const autres = calc.encaisse.filter((e) => !e.estEspeces); %>
+<header class="mb-6 hidden lg:block">
+  <a href="/caisse" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %>Retour à la caisse</a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Clôturer <%= session.caisse.libelle %></h1>
+</header>
+<%- include('../../partials/flash') %>
+
+<form method="post" action="/caisse/cloture" class="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:gap-6" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <section class="flex flex-col gap-3 rounded-[20px] bg-white px-3.5 py-3 sm:p-6">
+    <div class="flex items-center justify-between gap-2 px-0.5">
+      <h2 class="text-[15px] font-bold sm:text-lg">Comptez vos espèces</h2>
+      <span class="text-xs text-muted">appuyez sur + / −</span>
+    </div>
+    <%- include('../../partials/comptage', { coupures, champ: 'reel' }) %>
+  </section>
+
+  <div class="flex flex-col gap-3 xl:sticky xl:top-6 xl:self-start">
+    <section class="flex flex-col gap-2 rounded-[20px] bg-white px-4 py-3.5 text-sm">
+      <div class="flex justify-between"><span class="text-muted">Théorique espèces</span><strong><%= formatAmount(calc.especesTheoriques) %></strong></div>
+      <div class="flex justify-between"><span class="text-muted">Compté</span><strong data-compte>0</strong></div>
+      <div data-ecart-box data-theorique="<%= calc.especesTheoriques %>" data-seuil="<%= session.caisse.seuilEcart %>" class="flex items-center justify-between rounded-xl bg-slate-100 px-3 py-2.5">
+        <span class="font-semibold" data-ecart-label>Écart</span>
+        <strong class="font-display text-lg font-extrabold" data-ecart>—</strong>
+      </div>
+      <p class="text-xs text-muted">
+        <% if (autres.length) { %><%= autres.map((e) => `${e.libelle} ${formatAmount(e.montant)}`).join(' · ') %> · à rapprocher. <% } %>Seuil de tolérance : <%= formatFCFA(session.caisse.seuilEcart) %>.
+      </p>
+    </section>
+
+    <div data-justification class="flex flex-col gap-1">
+      <label for="f-justification" class="text-xs font-semibold text-danger">Justification obligatoire (écart supérieur à <%= formatAmount(session.caisse.seuilEcart) %>)</label>
+      <textarea id="f-justification" name="justification" rows="2" class="resize-none rounded-xl border border-red-200 bg-white px-3 py-2.5 text-[15px]" placeholder="Ex. monnaie rendue en trop sur la commande…"></textarea>
+      <p class="text-xs text-muted">La clôture devra être validée par le gérant.</p>
+    </div>
+
+    <section class="flex flex-col gap-1 rounded-[20px] bg-white px-4 py-3.5">
+      <label for="f-fondLaisse" class="text-xs font-semibold text-muted">Fond laissé pour la prochaine ouverture (FCFA)</label>
+      <input id="f-fondLaisse" name="fondLaisse" inputmode="numeric" data-fond-laisse value="<%= formatAmount(session.fondInitial) %>" class="h-12 rounded-xl border border-slate-300 px-3 text-base font-semibold">
+      <p class="text-xs text-muted">Le reste des espèces est remis au coffre ou à la banque.</p>
+    </section>
+
+    <div class="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 border-t border-line bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:static lg:rounded-2xl lg:border lg:p-4">
+      <button type="submit" class="btn h-13 w-full bg-navy text-base text-white hover:bg-navy-2">Clôturer la caisse</button>
+      <p class="text-center text-xs text-muted">Fond laissé : <span data-fond-rappel><%= formatAmount(session.fondInitial) %></span> F · le gérant est notifié en cas d'écart</p>
+    </div>
+  </div>
+</form>
+<script src="/js/caisse.js?v=<%= assetV %>" defer></script>

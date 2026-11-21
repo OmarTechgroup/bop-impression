@@ -1,0 +1,47 @@
+<%
+  const action = { ENTREE: '/stock/entree', SORTIE: '/stock/sortie', TRANSFERT: '/stock/transferts' }[type];
+  const avecCout = type === 'ENTREE';
+  const rows = Object.values(values.lignes || {});
+  if (!rows.length) rows.push({}, {}, {});
+%>
+<%- include('../../partials/stock-header', { title: pageTitle }) %>
+
+<form method="post" action="<%= action %>" class="flex max-w-4xl flex-col gap-5" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <section class="card grid gap-4 sm:grid-cols-2">
+    <% if (type === 'TRANSFERT') { %>
+      <%- include('../../partials/depot-select', { depots, depot, name: 'depotSourceId', label: 'Depuis le dépôt', reload: false }) %>
+      <div class="flex flex-col gap-1">
+        <label for="dest" class="text-xs font-semibold text-muted">Vers le dépôt</label>
+        <select id="dest" name="depotDestId" class="h-11 rounded-xl border border-slate-300 bg-white px-3 font-semibold">
+          <option value="">— Choisir —</option>
+          <% tousDepots.filter((d) => !depot || d.id !== depot.id).forEach((d) => { %><option value="<%= d.id %>" <%= String(values.depotDestId) === String(d.id) ? 'selected' : '' %>><%= d.site.nom %> · <%= d.nom %></option><% }) %>
+        </select>
+      </div>
+      <%- include('../../partials/field', { name: 'motif', label: 'Motif (facultatif)', value: values.motif, cls: 'sm:col-span-2' }) %>
+    <% } else { %>
+      <%- include('../../partials/depot-select', { depots, depot, reload: false }) %>
+      <%- include('../../partials/field', { name: 'reference', label: type === 'ENTREE' ? 'Référence (BL fournisseur…)' : 'Référence (facultatif)', value: values.reference }) %>
+      <%- include('../../partials/field', { name: 'motif', label: type === 'SORTIE' ? 'Motif (obligatoire)' : 'Motif (facultatif)', value: values.motif, placeholder: type === 'SORTIE' ? 'Casse, usage interne, échantillon…' : 'Réception fournisseur…', cls: 'sm:col-span-2' }) %>
+    <% } %>
+  </section>
+
+  <section class="card flex flex-col gap-4" data-rows="lignes">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-lg font-bold">Articles</h2>
+      <button type="button" class="btn-ghost" data-add-row>+ Ajouter une ligne</button>
+    </div>
+    <% if (!variantes.length) { %><p class="text-sm text-warn-ink">Aucun article n'est suivi en stock. Cochez « Article stocké » dans le catalogue.</p><% } %>
+    <div class="flex flex-col gap-3" data-container>
+      <% rows.forEach((r, i) => { %><%- include('ligne-row', { r, i, variantes, libelle, avecCout }) %><% }) %>
+    </div>
+    <template data-template><%- include('ligne-row', { r: {}, i: '__i__', variantes, libelle, avecCout }) %></template>
+    <p class="text-xs text-muted">Les lignes laissées vides sont ignorées.</p>
+  </section>
+
+  <div class="flex flex-wrap gap-3">
+    <button type="submit" class="btn-primary h-12 px-6 text-base"><%= type === 'TRANSFERT' ? 'Envoyer le transfert' : 'Enregistrer' %></button>
+    <a href="/stock<%= depot ? '?depotId=' + depot.id : '' %>" class="btn-ghost h-12">Annuler</a>
+  </div>
+</form>
+<script src="/js/rows.js?v=<%= assetV %>" defer></script>

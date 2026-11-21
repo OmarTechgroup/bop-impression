@@ -1,0 +1,25 @@
+<%
+  const tabs = [
+    { href: '/stock', label: 'État du stock', exact: true },
+    { href: '/stock/historique', label: 'Historique' },
+    { href: '/stock/transferts', label: 'Transferts' },
+  ];
+  if (can('stock.manage')) tabs.push({ href: '/stock/inventaire', label: 'Inventaire' });
+  if (can('catalogue.manage')) tabs.push({ href: '/stock/nomenclature', label: 'Nomenclature' });
+  const isOn = (t) => (t.exact ? currentPath === t.href : currentPath.startsWith(t.href));
+%>
+<header class="mb-6 flex flex-col gap-4">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-sm font-medium text-muted">Stock &amp; dépôts</p>
+      <h1 class="font-display text-3xl font-extrabold tracking-tight"><%= title %></h1>
+    </div>
+    <% if (locals.actions) { %><div class="flex flex-wrap gap-2"><%- actions %></div><% } %>
+  </div>
+  <nav aria-label="Sections du stock" class="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+    <% tabs.forEach((t) => { const on = isOn(t); %>
+      <a href="<%= t.href %>" class="whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold <%= on ? 'bg-navy text-white' : 'bg-white text-muted shadow-card hover:text-ink' %>" <%- on ? 'aria-current="page"' : '' %>><%= t.label %></a>
+    <% }) %>
+  </nav>
+</header>
+<%- include('flash') %>

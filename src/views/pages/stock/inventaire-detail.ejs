@@ -1,0 +1,25 @@
+<%- include('../../partials/stock-header', { title: 'Inventaire #' + inv.id }) %>
+
+<section class="card mb-5 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+  <p><span class="text-muted">Dépôt :</span> <strong><%= inv.depot.site.nom %> · <%= inv.depot.nom %></strong></p>
+  <p><span class="text-muted">Par :</span> <strong><%= inv.user.prenom %> <%= inv.user.nom %></strong></p>
+  <p><span class="text-muted">Le :</span> <strong><%= new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(inv.createdAt)) %></strong></p>
+  <p><span class="text-muted">Écarts :</span> <strong><%= inv.nbEcarts %></strong></p>
+  <% if (inv.commentaire) { %><p class="w-full text-muted"><%= inv.commentaire %></p><% } %>
+</section>
+
+<div class="overflow-x-auto rounded-2xl bg-white shadow-card">
+  <table class="w-full min-w-[520px] text-sm">
+    <thead><tr class="border-b border-line text-left text-xs text-muted"><th class="px-4 py-3 font-semibold">Article</th><th class="px-4 py-3 text-right font-semibold">Théorique</th><th class="px-4 py-3 text-right font-semibold">Compté</th><th class="px-4 py-3 text-right font-semibold">Écart</th></tr></thead>
+    <tbody>
+      <% inv.lignes.forEach((l) => { %>
+        <tr class="border-b border-slate-100 last:border-0">
+          <td class="px-4 py-3 font-semibold"><%= l.libelle %></td>
+          <td class="px-4 py-3 text-right"><%= l.theorique %></td>
+          <td class="px-4 py-3 text-right"><%= l.compte %></td>
+          <td class="px-4 py-3 text-right font-bold <%= l.ecart < 0 ? 'text-danger' : l.ecart > 0 ? 'text-success' : 'text-muted' %>"><%= l.ecart > 0 ? '+' : '' %><%= l.ecart %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>

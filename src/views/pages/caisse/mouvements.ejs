@@ -1,0 +1,36 @@
+<%
+  const heure = (d) => new Intl.DateTimeFormat('fr-FR', { timeStyle: 'short', timeZone: 'Africa/Dakar' }).format(new Date(d));
+%>
+<header class="mb-5 hidden lg:block">
+  <a href="/caisse" class="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted no-underline hover:bg-white hover:text-ink"><%- include('../../partials/icon', { name: 'back', cls: 'size-4' }) %><%= session.caisse.libelle %></a>
+  <h1 class="mt-1 font-display text-3xl font-extrabold tracking-tight">Mouvements de la session</h1>
+</header>
+<%- include('../../partials/flash') %>
+<section class="mx-auto flex max-w-2xl flex-col rounded-[20px] bg-white px-4 py-2">
+  <% if (!calc.mouvements.length) { %><p class="py-4 text-sm text-muted">Aucun mouvement depuis l'ouverture.</p><% } %>
+  <ul class="flex flex-col divide-y divide-slate-100">
+    <% calc.mouvements.forEach((m) => { const plus = m.sens > 0; %>
+      <li class="py-3 <%= m.annule ? 'opacity-50' : '' %>">
+        <div class="flex items-center gap-3">
+          <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold <%= m.type === 'ANNULATION' ? 'bg-slate-100 text-muted' : plus ? 'bg-success-50 text-success' : 'bg-danger-50 text-danger' %>"><%= m.mode.code.slice(0, 3) %></span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold"><%= typeLabels[m.type] %><%= m.motif ? ' · ' + m.motif : '' %><% if (m.annule) { %> <span class="badge bg-slate-100 text-slate-600">Annulé</span><% } %></p>
+            <p class="text-xs text-muted"><%= m.mode.libelle %> · <%= heure(m.createdAt) %><%= m.reference ? ' · ' + m.reference : '' %></p>
+          </div>
+          <strong class="text-sm <%= plus ? 'text-success' : 'text-danger' %>"><%= plus ? '+' : '−' %><%= formatAmount(m.montant) %></strong>
+        </div>
+        <% if (!m.annule && m.type !== 'ANNULATION') { %>
+          <details class="mt-2 pl-12">
+            <summary class="cursor-pointer text-xs font-semibold text-muted hover:text-danger">Annuler ce mouvement</summary>
+            <form method="post" action="/caisse/mouvements/<%= m.id %>/annuler" class="mt-2 flex gap-2">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label class="sr-only" for="motif-<%= m.id %>">Motif de l'annulation</label>
+              <input id="motif-<%= m.id %>" name="motif" required maxlength="255" placeholder="Motif de l'annulation" class="h-10 flex-1 rounded-lg border border-slate-300 px-3 text-sm">
+              <button class="btn h-10 min-h-10 bg-danger-50 text-danger">Annuler</button>
+            </form>
+          </details>
+        <% } %>
+      </li>
+    <% }) %>
+  </ul>
+</section>
